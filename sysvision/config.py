@@ -45,6 +45,9 @@ DEFAULTS: dict = {
         "days": 7,                 # how long to keep history
         "interval_seconds": 60,    # how often to save a reading
     },
+    "updates": {
+        "check": True,             # look for a new version on GitHub once a day
+    },
 }
 
 

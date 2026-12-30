@@ -67,6 +67,7 @@ starts in seconds.
 | **Top apps** | Apps using the most processor and the most memory |
 | **History** | The last hour, 24 hours or 7 days: average and busiest moment, hottest temperature, internet used, with charts |
 | **Alerts** | Your alert limits and the latest alerts |
+| **Updates** | A banner with an Update button when a new version is out |
 | **About this computer** | Model, processor, cores, memory, operating system, graphics |
 
 When a computer does not share a reading (for example temperatures on many
@@ -173,12 +174,32 @@ turn it off with `"enabled": false`.
 
 ---
 
+## Updates
+
+SysVision checks GitHub once a day for a new version. When one is out, a banner
+appears at the top of the dashboard with an **Update now** button. Nothing changes
+until you click it.
+
+One click downloads the new version, keeps your `config.json` and your history,
+and restarts SysVision. The page reloads by itself after about a minute.
+
+- If you installed with `git clone`, the update runs `git pull`.
+- If you downloaded the ZIP, it downloads the new release from GitHub and replaces
+  the program files.
+
+You can also check by hand: click **Check for updates** at the bottom of the
+dashboard. To turn the daily check off, set `"check": false` under `"updates"` in
+`config.json`.
+
+---
+
 ## Privacy and safety
 
 - SysVision runs **only on your own computer**. It listens on `127.0.0.1`, so other
   devices on your network cannot open it.
 - **Nothing is sent to the internet**, except Telegram alerts if you set them up
-  yourself. No accounts, no tracking, no cloud.
+  yourself, and a daily check on GitHub for a new version (you can turn it off).
+  No accounts, no tracking, no cloud.
 - It only **reads** information. It never changes settings, closes apps or
   deletes anything.
 - The dashboard has no external web libraries and works fully offline.
@@ -231,6 +252,7 @@ sysvision/
   history.py       saves readings to a local SQLite file
   alerts.py        checks the limits and sends Telegram messages
   config.py        reads config.json and environment variables
+  updater.py       checks GitHub for new versions and installs them on request
   server.py        small local web server, only on 127.0.0.1
   __main__.py      start-up: python -m sysvision
   static/          the dashboard page (HTML, CSS, JavaScript, no libraries)

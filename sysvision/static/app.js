@@ -579,6 +579,63 @@
       : "To get these alerts on your phone, set up Telegram: copy config.example.json to config.json and add your bot token and chat id. The README explains each step.";
   }
 
+  // ---------- updates ----------
+  let updConfirm = false;
+  function showUpdate(u) {
+    const box = $("update");
+    const footer = $("footer-upd");
+    if (!u.enabled) { footer.textContent = "Update check off"; box.hidden = true; return; }
+    if (u.updating) return;
+    if (u.available) {
+      box.hidden = false;
+      $("upd-title").textContent = `A new version of SysVision is ready: ${u.latest}`;
+      $("upd-detail").textContent = `You have ${u.current}. Updating takes about a minute, keeps your settings and history, and restarts SysVision.`;
+      $("upd-notes").href = u.url;
+      footer.textContent = `Version ${u.current}, update ${u.latest} available`;
+    } else {
+      box.hidden = true;
+      footer.innerHTML = `Version ${esc(u.current)}${u.latest ? ", up to date" : ""} <button id="upd-check">Check for updates</button>`;
+      $("upd-check").onclick = () => postUpdate("/api/update/check").then((r) => r.json()).then((x) => {
+        showUpdate(x);
+        if (!x.available && x.error) footer.insertAdjacentText("beforeend", ` · ${x.error}`);
+      });
+    }
+    if (u.error && u.available === false && !u.latest) footer.title = u.error;
+  }
+  function postUpdate(url) {
+    return fetch(url, { method: "POST", headers: { "X-SysVision-Token": info.token || "" } });
+  }
+  async function loadUpdate() {
+    try { showUpdate(await (await fetch("/api/update", { cache: "no-store" })).json()); } catch (e) { /* offline */ }
+  }
+  function setupUpdateButton() {
+    const btn = $("upd-btn");
+    btn.onclick = async () => {
+      if (!updConfirm) { updConfirm = true; btn.textContent = "Yes, update and restart"; return; }
+      btn.disabled = true; btn.textContent = "Updating…";
+      $("upd-detail").textContent = "Downloading the new version. This page reloads by itself when it is ready.";
+      const oldVersion = info.version;
+      try { await postUpdate("/api/update/apply"); } catch (e) { /* server is restarting */ }
+      const started = Date.now();
+      const wait = setInterval(async () => {
+        try {
+          const now = await (await fetch("/api/info", { cache: "no-store" })).json();
+          if (now.version && now.version !== oldVersion) { clearInterval(wait); location.reload(); return; }
+          const u = await (await fetch("/api/update", { cache: "no-store" })).json();
+          if (!u.updating && u.error) {
+            clearInterval(wait);
+            btn.disabled = false; updConfirm = false; btn.textContent = "Try again";
+            $("upd-detail").textContent = u.error;
+          }
+        } catch (e) { /* restarting */ }
+        if (Date.now() - started > 180000) {
+          clearInterval(wait);
+          $("upd-detail").textContent = "This is taking longer than expected. Close SysVision and start it again.";
+        }
+      }, 2000);
+    };
+  }
+
   let last = null;
   function render(d) {
     last = d;
@@ -617,9 +674,12 @@
     }
     renderInfo();
     $("footer-ver").textContent = `Python ${info.python}`;
+    setTimeout(loadUpdate, 8000);
     await tick();
     setInterval(tick, 1000);
     setupHistoryTabs();
+    setupUpdateButton();
+    loadUpdate(); setInterval(loadUpdate, 30 * 60000);
     loadHistory(); setInterval(loadHistory, 60000);
     loadAlerts(); setInterval(loadAlerts, 15000);
     window.addEventListener("resize", () => { if (last) { renderGauges(last); renderCharts(last); } renderHistory(); });

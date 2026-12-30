@@ -24,6 +24,18 @@
   </header>
 
   <main>
+    <!-- New version -->
+    <section class="card update" id="update" hidden>
+      <div class="update-text">
+        <h3 id="upd-title">A new version of SysVision is ready</h3>
+        <p class="muted" id="upd-detail"></p>
+      </div>
+      <div class="update-actions">
+        <a class="btn ghost" id="upd-notes" href="#" target="_blank" rel="noopener">What's new</a>
+        <button class="btn" id="upd-btn">Update now</button>
+      </div>
+    </section>
+
     <!-- Overall health in plain words -->
     <section class="health card" id="health">
       <div class="health-icon" id="health-icon"></div>
@@ -217,7 +229,7 @@
 
   <footer class="muted small">
     Updates every second · Runs only on this computer, nothing is sent anywhere ·
-    <span id="footer-ver"></span>
+    <span id="footer-ver"></span> · <span id="footer-upd"></span>
   </footer>
 
   <script src="app.js"></script>

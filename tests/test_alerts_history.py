@@ -35,3 +35,9 @@ def test_alert_fires_once_then_recovers(tmp_path):
     w.check(snap(disk=40))          # back to normal
     assert w.recent_alerts()[0]["level"] == "ok"
     assert not w.telegram_ready     # nothing is sent without the user's own token
+
+
+def test_version_compare():
+    from sysvision.updater import parse_version
+    assert parse_version("v1.10.0") > parse_version("1.9.9")
+    assert parse_version("1.2") == (1, 2, 0)
