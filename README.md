@@ -117,6 +117,23 @@ SysVision then runs in the background after every restart, and you get a
 
 ---
 
+## How to stop SysVision
+
+- **Easiest:** click **Quit** at the top right of the dashboard, then **Stop SysVision**.
+  Closing the browser tab does not stop it: SysVision keeps running in the
+  background so the history and alerts continue.
+- **Started with `run.sh` or `run.bat`:** press **Ctrl+C** in its window, or close
+  that window.
+- **Linux autostart:** `systemctl --user stop sysvision`
+  (it starts again at your next login; to stop that too, run
+  `./scripts/uninstall-autostart.sh`).
+- **Windows:** right-click the taskbar, open **Task Manager**, find **SysVision**
+  (or **pythonw** if you run it from the code) and choose **End task**.
+
+Quit stops SysVision until you open it again. Automatic start stays on.
+
+---
+
 ## Telegram alerts (optional)
 
 SysVision can send a message to your phone when:

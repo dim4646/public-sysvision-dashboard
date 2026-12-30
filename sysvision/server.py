@@ -74,6 +74,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(409, b'{"error": "No update available"}', "application/json")
             threading.Thread(target=_State.updater.apply, daemon=True).start()
             return self._send(202, b'{"started": true}', "application/json")
+        if urlparse(self.path).path == "/api/quit":
+            self._send(200, b'{"stopping": true}', "application/json")
+            # Exit code 0 means "stopped on purpose": the Linux service does not restart it.
+            threading.Timer(0.5, lambda: os._exit(0)).start()
+            return None
         if urlparse(self.path).path == "/api/update/check":
             body = json.dumps(_State.updater.check(), default=str).encode()
             return self._send(200, body, "application/json")

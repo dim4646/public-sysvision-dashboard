@@ -636,6 +636,20 @@
     };
   }
 
+  // ---------- quit ----------
+  let stopped = false;
+  function setupQuit() {
+    $("quit-btn").onclick = () => { $("quit-confirm").hidden = false; $("quit-confirm").scrollIntoView({ behavior: "smooth" }); };
+    $("quit-no").onclick = () => { $("quit-confirm").hidden = true; };
+    $("quit-yes").onclick = async () => {
+      stopped = true;
+      try { await postUpdate("/api/quit"); } catch (e) { /* already stopping */ }
+      $("stopped").hidden = false;
+      $("stopped-detail").textContent = "You can close this tab now. To open it again, use the SysVision icon in your menu, or restart the computer if automatic start is on.";
+      document.querySelector(".live").style.opacity = 0.3;
+    };
+  }
+
   let last = null;
   function render(d) {
     last = d;
@@ -653,6 +667,7 @@
   }
 
   async function tick() {
+    if (stopped) return;
     try {
       const r = await fetch("/api/live", { cache: "no-store" });
       render(await r.json());
@@ -679,6 +694,7 @@
     setInterval(tick, 1000);
     setupHistoryTabs();
     setupUpdateButton();
+    setupQuit();
     loadUpdate(); setInterval(loadUpdate, 30 * 60000);
     loadHistory(); setInterval(loadHistory, 60000);
     loadAlerts(); setInterval(loadAlerts, 15000);

@@ -20,10 +20,30 @@
     <div class="top-right">
       <div class="live"><span class="dot"></span> Live</div>
       <div id="clock" class="clock"></div>
+      <button class="btn ghost small-btn" id="quit-btn" title="Stop SysVision">Quit</button>
     </div>
   </header>
 
+  <div class="stopped" id="stopped" hidden>
+    <div class="card">
+      <h2>SysVision is stopped</h2>
+      <p class="muted" id="stopped-detail">You can close this tab now.</p>
+    </div>
+  </div>
+
   <main>
+    <!-- Quit confirmation -->
+    <section class="card update" id="quit-confirm" hidden>
+      <div class="update-text">
+        <h3>Stop SysVision?</h3>
+        <p class="muted">The dashboard, history and alerts stop until you open SysVision again. Automatic start stays on, so it starts again the next time you sign in.</p>
+      </div>
+      <div class="update-actions">
+        <button class="btn ghost" id="quit-no">Keep running</button>
+        <button class="btn danger" id="quit-yes">Stop SysVision</button>
+      </div>
+    </section>
+
     <!-- New version -->
     <section class="card update" id="update" hidden>
       <div class="update-text">
