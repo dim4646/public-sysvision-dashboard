@@ -67,6 +67,22 @@ If Ubuntu says `venv` is missing, install it once:
 sudo apt install python3-venv
 ```
 
+### Start automatically on Linux (every time you log in)
+
+Run this once, from inside the project folder:
+
+```bash
+./scripts/install-autostart.sh
+```
+
+SysVision then runs quietly in the background and starts by itself after every
+restart. You also get a **SysVision** icon in your applications menu that opens
+the dashboard. No administrator (sudo) password is needed.
+
+- Also open the dashboard window at every login: `./scripts/install-autostart.sh --open-browser`
+- Check that it is running: `systemctl --user status sysvision`
+- Turn it off again: `./scripts/uninstall-autostart.sh`
+
 ### Windows 10 / 11
 
 1. Install Python from [python.org/downloads](https://www.python.org/downloads/).
@@ -142,6 +158,7 @@ sysvision/
 tests/             basic checks (pytest)
 run.sh             one-click start for Linux
 run.bat            one-click start for Windows
+scripts/           start SysVision automatically at login on Linux
 ```
 
 Run the checks:
