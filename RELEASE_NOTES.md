@@ -1,5 +1,3 @@
-# SysVision 1.3.0
-
 **A clear, live picture of your computer, for everyone.**
 
 SysVision is a free program that shows what is happening inside your computer on one
