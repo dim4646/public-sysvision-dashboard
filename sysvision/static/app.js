@@ -456,6 +456,129 @@
     $("proc-count").textContent = `${d.processes.total} running`;
   }
 
+  // ---------- history (saved readings over time) ----------
+  let histHours = 1;
+  let histData = null;
+
+  function timeChart(canvas, ts, series, opts = {}) {
+    const { ctx, w, h } = setupCanvas(canvas);
+    const padL = 54, padR = 10, padT = 10, padB = 22;
+    const cw = w - padL - padR, ch = h - padT - padB;
+    const vals = series.flatMap((s) => s.data.filter((v) => v != null));
+    let max = opts.max != null ? opts.max : niceMax(Math.max(1, ...vals));
+    ctx.font = '11px "Segoe UI", Ubuntu, sans-serif';
+    ctx.fillStyle = COLORS.muted; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    ctx.strokeStyle = COLORS.grid; ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + ch - (ch * i) / 4;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+      ctx.fillText(opts.fmt ? opts.fmt((max * i) / 4) : `${Math.round((max * i) / 4)}`, padL - 8, y);
+    }
+    const t1 = Date.now() / 1000, t0 = t1 - histHours * 3600;
+    const x = (t) => padL + ((t - t0) / (t1 - t0)) * cw;
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    for (let i = 0; i <= 4; i++) {
+      const t = t0 + ((t1 - t0) * i) / 4;
+      const d = new Date(t * 1000);
+      const label = histHours > 48
+        ? d.toLocaleDateString(undefined, { weekday: "short", day: "numeric" })
+        : d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+      ctx.fillText(i === 4 ? "now" : label, x(t), h - padB + 6);
+    }
+    for (const s of series) {
+      ctx.beginPath();
+      let started = false, prevT = null;
+      const gap = Math.max(300, (histHours * 3600) / 200);
+      s.data.forEach((v, i) => {
+        if (v == null) { started = false; return; }
+        const px = x(ts[i]), py = padT + ch - (Math.min(v, max) / max) * ch;
+        if (!started || (prevT && ts[i] - prevT > gap)) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        started = true; prevT = ts[i];
+      });
+      ctx.strokeStyle = s.color; ctx.lineWidth = 2;
+      ctx.shadowColor = s.color; ctx.shadowBlur = 6; ctx.stroke(); ctx.shadowBlur = 0;
+    }
+  }
+
+  function col(name) {
+    const i = histData.columns.indexOf(name);
+    return histData.rows.map((r) => r[i]);
+  }
+
+  function renderHistory() {
+    const box = $("history");
+    if (!histData || histData.disabled) { box.hidden = true; return; }
+    box.hidden = false;
+    const ts = col("ts");
+    const enough = ts.length >= 2;
+    $("hist-empty").hidden = enough;
+    document.querySelector(".hist-charts").style.display = enough ? "" : "none";
+    $("hist-facts").style.display = enough ? "" : "none";
+    $("hist-range-label").textContent = { 1: "in the last hour", 24: "in the last 24 hours", 168: "in the last 7 days" }[histHours];
+    if (!enough) return;
+    const cpu = col("cpu"), mem = col("memory"), temp = col("temp"), down = col("down"), up = col("up"), disk = col("disk");
+    const ok = (a) => a.filter((v) => v != null);
+    const avg = (a) => (ok(a).length ? ok(a).reduce((x, y) => x + y, 0) / ok(a).length : null);
+    const peakIdx = cpu.reduce((b, v, i) => (v != null && (b < 0 || v > cpu[b]) ? i : b), -1);
+    const seconds = ts.length > 1 ? (ts[ts.length - 1] - ts[0]) / (ts.length - 1) : 60;
+    const downloaded = ok(down).reduce((a, b) => a + b, 0) * seconds;
+    const hot = ok(temp).length ? Math.max(...ok(temp)) : null;
+    const when = (t) => new Date(t * 1000).toLocaleString(undefined, histHours > 24
+      ? { weekday: "short", hour: "2-digit", minute: "2-digit" } : { hour: "2-digit", minute: "2-digit" });
+    const facts = [
+      [avg(cpu) != null ? `${Math.round(avg(cpu))}%` : "–", "Processor on average"],
+      [peakIdx >= 0 ? `${Math.round(cpu[peakIdx])}%` : "–", peakIdx >= 0 ? `Busiest moment, at ${when(ts[peakIdx])}` : "Busiest moment"],
+      [hot != null ? `${Math.round(hot)} °C` : "No sensor", "Hottest it got"],
+      [bytes(downloaded), "Downloaded from the internet"],
+    ];
+    $("hist-facts").innerHTML = facts.map(([v, l]) => `<div class="hf"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join("");
+    timeChart($("hist-cpu"), ts, [{ data: mem, color: COLORS.purple }, { data: cpu, color: COLORS.cyan }], { max: 100, fmt: (v) => `${Math.round(v)}%` });
+    timeChart($("hist-temp"), ts, [{ data: temp, color: COLORS.gold }], { max: 100, fmt: (v) => `${Math.round(v)}°` });
+    timeChart($("hist-net"), ts, [{ data: up, color: COLORS.gold }, { data: down, color: COLORS.green }], { fmt: (v) => bits(v) });
+    timeChart($("hist-disk"), ts, [{ data: disk, color: COLORS.blue }], { max: 100, fmt: (v) => `${Math.round(v)}%` });
+  }
+
+  async function loadHistory() {
+    try {
+      histData = await (await fetch(`/api/history?hours=${histHours}`, { cache: "no-store" })).json();
+    } catch (e) { histData = null; }
+    renderHistory();
+  }
+
+  function setupHistoryTabs() {
+    document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === b));
+      histHours = Number(b.dataset.hours);
+      loadHistory();
+    }));
+  }
+
+  // ---------- alerts ----------
+  async function loadAlerts() {
+    let a;
+    try { a = await (await fetch("/api/alerts", { cache: "no-store" })).json(); } catch (e) { return; }
+    const st = $("tg-state");
+    if (!a.enabled) { st.className = "pill off"; st.textContent = "Alerts off"; }
+    else if (a.telegram_ready) { st.className = "pill ok"; st.textContent = "Telegram on"; }
+    else { st.className = "pill off"; st.textContent = "Telegram not set up"; }
+    const r = a.rules;
+    const rules = [
+      ["Processor or graphics too hot", `over ${r.cpu_temp_c} °C`],
+      ["A drive is almost full", `over ${r.disk_percent}%`],
+      ["Memory is almost full", `over ${r.memory_percent}%`],
+      ["Processor stuck at full power", `over ${r.cpu_percent}% for ${r.cpu_minutes} min`],
+      ["Battery is low", `under ${r.battery_percent}%`],
+      ["Same alert again after", `${r.repeat_minutes} min`],
+    ];
+    $("alert-rules").innerHTML = rules.map(([k, v]) => `<div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>`).join("");
+    $("alert-list").innerHTML = a.recent.length
+      ? a.recent.slice(0, 6).map((x) => `<div class="alert-item"><span class="when">${esc(new Date(x.ts * 1000).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" }))}</span><span>${esc(x.message)}${x.sent ? "" : ' <span class="muted small">(shown here only)</span>'}</span></div>`).join("")
+      : '<div class="empty">No alerts. Everything has stayed within the limits.</div>';
+    $("tg-help").textContent = a.telegram_ready
+      ? "Messages go to your Telegram. You can change the limits in config.json."
+      : "To get these alerts on your phone, set up Telegram: copy config.example.json to config.json and add your bot token and chat id. The README explains each step.";
+  }
+
   let last = null;
   function render(d) {
     last = d;
@@ -496,7 +619,10 @@
     $("footer-ver").textContent = `Python ${info.python}`;
     await tick();
     setInterval(tick, 1000);
-    window.addEventListener("resize", () => last && (renderGauges(last), renderCharts(last)));
+    setupHistoryTabs();
+    loadHistory(); setInterval(loadHistory, 60000);
+    loadAlerts(); setInterval(loadAlerts, 15000);
+    window.addEventListener("resize", () => { if (last) { renderGauges(last); renderCharts(last); } renderHistory(); });
   }
   start();
 })();

@@ -1,0 +1,23 @@
+{
+  "telegram": {
+    "bot_token": "PASTE-YOUR-BOT-TOKEN-HERE",
+    "chat_id": "PASTE-YOUR-CHAT-ID-HERE"
+  },
+  "alerts": {
+    "enabled": true,
+    "cpu_temp_c": 85,
+    "gpu_temp_c": 85,
+    "disk_percent": 90,
+    "memory_percent": 90,
+    "cpu_percent": 95,
+    "cpu_minutes": 5,
+    "battery_percent": 15,
+    "repeat_minutes": 60,
+    "notify_recovery": true
+  },
+  "history": {
+    "enabled": true,
+    "days": 7,
+    "interval_seconds": 60
+  }
+}

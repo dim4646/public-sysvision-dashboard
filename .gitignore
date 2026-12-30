@@ -11,3 +11,7 @@ dist/
 Thumbs.db
 .idea/
 .vscode/
+
+# Your own settings (holds your Telegram token, never upload it)
+config.json
+*.db

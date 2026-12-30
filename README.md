@@ -2,55 +2,37 @@
 
 **A clear, live picture of your computer, for everyone.**
 
-SysVision is a free dashboard that shows everything important about the computer
-it runs on: processor, memory, drives, graphics card, temperatures, network,
-battery and the apps that use the most power. It updates every second, with
-smooth live charts.
+SysVision is a free program that shows everything important about your computer
+on one screen: processor, memory, drives, graphics card, temperatures, internet,
+battery and the apps that use the most power. It updates every second, keeps a
+history of the last 7 days, and can send you a Telegram message when something
+needs attention.
 
-It is made for normal people, not only for technicians. Every section uses plain
-words ("How hard the brain of your computer is working") and simple colours:
+It is made for normal people, not only for technicians. Every part uses plain
+words and simple colours:
 
 - 🟢 **Green**: all good
 - 🟠 **Amber**: working hard or getting full
 - 🔴 **Red**: needs attention
 
-At the top, one sentence tells you how your computer is doing right now, for
-example *"Your computer is running smoothly"*.
-
-Works on **Linux (Ubuntu and others)** and **Windows 10 / 11**.
+Works on **Windows 10 / 11** and **Linux (Ubuntu and others)**. Free and open source.
 
 ---
 
-## What you see
+## Quick start
 
-| Section | What it shows |
-|---|---|
-| **Health summary** | One plain sentence about your computer, how long it has been on, how many programs are running |
-| **Four big gauges** | Processor, memory, main drive and temperature (or battery) |
-| **Processor activity** | Live chart of the last 2 minutes, processor and memory together |
-| **Each processor core** | Every core as its own live bar |
-| **Internet & network traffic** | Download and upload speed, live chart |
-| **Drive activity** | How fast files are being read and saved |
-| **Storage** | Every drive, space used and free |
-| **Memory breakdown** | In use, free, total, swap / page file |
-| **Graphics card** | Load, video memory, temperature, power and fan (NVIDIA, and AMD on Linux) |
-| **Temperatures** | Every sensor with Cool / Warm / Hot labels, plus fan speeds |
-| **Network connections** | Wi-Fi and cable connections, IP and MAC address, speed |
-| **Power & battery** | Battery level, charging, time left |
-| **Top apps** | Apps using the most processor and the most memory |
-| **About this computer** | Model, processor, cores, memory, operating system, graphics |
+### Windows
 
-When a computer does not share a reading (for example temperatures on many
-Windows PCs), SysVision says so in plain words instead of showing errors.
+1. Install **Python** from [python.org/downloads](https://www.python.org/downloads/).
+   During setup, tick **"Add python.exe to PATH"**.
+2. On this page, click the green **Code** button, then **Download ZIP**. Unzip it.
+3. Open the folder and double-click **`run.bat`**.
 
----
-
-## Install and run
-
-You need **Python 3.8 or newer**. SysVision uses only one extra library,
-[psutil](https://pypi.org/project/psutil/).
+Your browser opens SysVision. Keep the black window open while you use it.
 
 ### Ubuntu / Linux
+
+Open a terminal and paste:
 
 ```bash
 git clone https://github.com/dim4646/public-sysvision-dashboard.git
@@ -58,64 +40,136 @@ cd public-sysvision-dashboard
 ./run.sh
 ```
 
-The first start sets up everything (about a minute). Your browser then opens the
-dashboard. If it does not open, go to **http://127.0.0.1:8765** yourself.
+Your browser opens SysVision. If it does not, go to **http://127.0.0.1:8765**.
 
-If Ubuntu says `venv` is missing, install it once:
+> If Ubuntu says `venv` or `git` is missing, install them once with
+> `sudo apt install python3-venv git` and try again.
 
-```bash
-sudo apt install python3-venv
-```
+The first start takes about a minute, because it sets everything up. After that it
+starts in seconds.
 
-### Start automatically on Linux (every time you log in)
+---
 
-Run this once, from inside the project folder:
+## What you see
+
+| Part | What it shows |
+|---|---|
+| **Health summary** | One sentence about your computer right now, how long it has been on, how many programs run |
+| **Four big gauges** | Processor, memory, main drive and temperature (or battery) |
+| **Live charts** | Processor, memory, internet and drive activity over the last 2 minutes |
+| **Each processor core** | Every core as its own live bar |
+| **Storage** | Every drive, space used and free |
+| **Memory breakdown** | In use, free, total, swap / page file |
+| **Graphics card** | Load, video memory, temperature, power and fan (NVIDIA, and AMD on Linux) |
+| **Temperatures** | Every sensor with Cool / Warm / Hot labels, plus fan speeds |
+| **Network connections** | Wi-Fi and cable connections, IP address, speed |
+| **Power & battery** | Battery level, charging, time left |
+| **Top apps** | Apps using the most processor and the most memory |
+| **History** | The last hour, 24 hours or 7 days: average and busiest moment, hottest temperature, internet used, with charts |
+| **Alerts** | Your alert limits and the latest alerts |
+| **About this computer** | Model, processor, cores, memory, operating system, graphics |
+
+When a computer does not share a reading (for example temperatures on many
+Windows PCs), SysVision says so in plain words instead of showing errors.
+
+---
+
+## Start SysVision automatically
+
+Want SysVision always running, so the history and alerts never stop? Do this once.
+
+**Windows:** open the `scripts` folder and double-click
+**`install-autostart-windows.bat`**. SysVision then starts in the background every
+time you sign in, and you get a **SysVision** shortcut on your desktop.
+To undo it, double-click `uninstall-autostart-windows.bat`.
+
+**Ubuntu / Linux:** from inside the project folder, run:
 
 ```bash
 ./scripts/install-autostart.sh
 ```
 
-SysVision then runs quietly in the background and starts by itself after every
-restart. You also get a **SysVision** icon in your applications menu that opens
-the dashboard. No administrator (sudo) password is needed.
+SysVision then runs in the background after every restart, and you get a
+**SysVision** icon in your applications menu. No sudo password needed.
 
 - Also open the dashboard window at every login: `./scripts/install-autostart.sh --open-browser`
 - Check that it is running: `systemctl --user status sysvision`
 - Turn it off again: `./scripts/uninstall-autostart.sh`
 
-### Windows 10 / 11
+---
 
-1. Install Python from [python.org/downloads](https://www.python.org/downloads/).
-   During setup, tick **"Add python.exe to PATH"**.
-2. Download this project: green **Code** button, then **Download ZIP**, and unzip it.
-3. Double-click **`run.bat`**.
+## Telegram alerts (optional)
 
-The first start sets up everything. Your browser then opens the dashboard.
-Keep the black window open while you use SysVision. Close it to stop.
+SysVision can send a message to your phone when:
 
-Tip: on Windows, temperature readings are often hidden. Right-click `run.bat` and
-choose **Run as administrator** to show more sensors on some computers.
+- the processor or graphics card gets too hot (over 85 °C)
+- a drive is almost full (over 90%)
+- memory is almost full (over 90%)
+- the processor is stuck at full power (over 95% for 5 minutes)
+- the battery is low (under 15%, not charging)
 
-### Manual start (any system)
+It sends one message per problem, repeats it at most once an hour, and tells you
+when things are back to normal. Alerts are **off until you add your own Telegram
+bot**. Nothing is sent anywhere else.
 
-```bash
-python -m pip install -r requirements.txt
-python -m sysvision
-```
+### Set it up (about 5 minutes)
 
-Options:
+1. **Make your bot.** In Telegram, search for **@BotFather**, start a chat and send
+   `/newbot`. Choose a name. BotFather gives you a **token** that looks like
+   `123456789:ABCdefGh...`. Keep it private, like a password.
+2. **Say hello to your bot.** Open the link BotFather gives you and press **Start**,
+   so your bot is allowed to message you.
+3. **Find your chat id.** In Telegram, search for **@userinfobot** and press
+   **Start**. It replies with your **Id**, a number like `987654321`.
+4. **Add them to SysVision.** In the SysVision folder, make a copy of
+   `config.example.json` and name the copy **`config.json`**. Open it with any
+   text editor (Notepad on Windows, Text Editor on Ubuntu) and paste your token and
+   chat id between the quotes:
 
-```text
---port 8765      choose another port
---no-browser     do not open the browser automatically
-```
+   ```json
+   "telegram": {
+     "bot_token": "123456789:ABCdefGh...",
+     "chat_id": "987654321"
+   }
+   ```
 
-Or install it as a command:
+5. **Test it.** Run this in the SysVision folder. You should get a message at once.
 
-```bash
-python -m pip install .
-sysvision
-```
+   Windows: `.venv\Scripts\python.exe -m sysvision --test-telegram`
+   Linux: `./.venv/bin/python -m sysvision --test-telegram`
+
+6. **Restart SysVision** (close it and start it again, or restart the computer if
+   you use autostart). The **Alerts** part of the dashboard now says *Telegram on*.
+
+Your `config.json` stays on your computer. It is listed in `.gitignore`, so it is
+never uploaded if you share or change the code.
+
+### Change the limits
+
+All limits are in `config.json` under `"alerts"`, for example `"disk_percent": 90`.
+Change a number, save the file and restart SysVision. Set `"enabled": false` to turn
+alerts off.
+
+Advanced: instead of `config.json`, you can use the environment variables
+`SYSVISION_TELEGRAM_TOKEN` and `SYSVISION_TELEGRAM_CHAT_ID`, or point
+`SYSVISION_CONFIG` to a settings file somewhere else. SysVision also looks for
+`~/.config/sysvision/config.json` on Linux and `%APPDATA%\SysVision\config.json` on Windows.
+
+---
+
+## History
+
+SysVision saves one averaged reading every minute and keeps the last 7 days. The
+history keeps growing only while SysVision is running, so use autostart if you want
+a complete record.
+
+It is stored in a small file on your own computer:
+
+- Linux: `~/.local/share/sysvision/history.db`
+- Windows: `%LOCALAPPDATA%\SysVision\history.db`
+
+Change how long it is kept with `"days"` under `"history"` in `config.json`, or
+turn it off with `"enabled": false`.
 
 ---
 
@@ -123,14 +177,15 @@ sysvision
 
 - SysVision runs **only on your own computer**. It listens on `127.0.0.1`, so other
   devices on your network cannot open it.
-- **Nothing is sent to the internet.** No accounts, no tracking, no cloud.
+- **Nothing is sent to the internet**, except Telegram alerts if you set them up
+  yourself. No accounts, no tracking, no cloud.
 - It only **reads** information. It never changes settings, closes apps or
   deletes anything.
-- No external web libraries: the dashboard works fully offline.
+- The dashboard has no external web libraries and works fully offline.
 
 ---
 
-## Graphics cards and sensors
+## Sensors and graphics cards
 
 | Reading | Linux | Windows |
 |---|---|---|
@@ -143,22 +198,46 @@ sysvision
 | Intel graphics | Name only | Name only |
 
 On Linux, installing `lm-sensors` (`sudo apt install lm-sensors`, then
-`sudo sensors-detect`) can add more temperature sensors.
+`sudo sensors-detect`) can add more temperature sensors. On Windows, right-click
+`run.bat` and choose **Run as administrator** to show more sensors on some computers.
 
 ---
 
-## Project layout
+## For developers
+
+Manual start:
+
+```bash
+python -m pip install -r requirements.txt
+python -m sysvision
+```
+
+Options:
+
+```text
+--port 8765        choose another port
+--no-browser       do not open the browser automatically
+--no-history       do not save history
+--test-telegram    send one Telegram test message and exit
+```
+
+Install it as a command with `python -m pip install .`, then run `sysvision`.
+
+Project layout:
 
 ```text
 sysvision/
   collector.py     reads the computer information (psutil + system tools)
+  history.py       saves readings to a local SQLite file
+  alerts.py        checks the limits and sends Telegram messages
+  config.py        reads config.json and environment variables
   server.py        small local web server, only on 127.0.0.1
   __main__.py      start-up: python -m sysvision
   static/          the dashboard page (HTML, CSS, JavaScript, no libraries)
-tests/             basic checks (pytest)
-run.sh             one-click start for Linux
-run.bat            one-click start for Windows
-scripts/           start SysVision automatically at login on Linux
+scripts/           start SysVision automatically (Linux and Windows)
+tests/             checks (pytest)
+config.example.json  copy to config.json for alerts and history settings
+run.sh / run.bat   one-click start
 ```
 
 Run the checks:
@@ -167,6 +246,8 @@ Run the checks:
 python -m pip install pytest
 python -m pytest
 ```
+
+Contributions and ideas are welcome: open an issue or a pull request.
 
 ---
 

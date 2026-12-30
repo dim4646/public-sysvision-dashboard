@@ -152,6 +152,63 @@
       </div>
     </section>
 
+    <!-- History -->
+    <section class="card history" id="history">
+      <div class="card-head">
+        <h3>How your computer did <span class="muted small" id="hist-range-label">today</span></h3>
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-hours="1">1 hour</button>
+          <button class="tab" data-hours="24">24 hours</button>
+          <button class="tab" data-hours="168">7 days</button>
+        </div>
+      </div>
+      <p class="hint">A saved record of the past, so you can see busy moments, heat and internet use over time. Kept on this computer only.</p>
+      <div class="hist-facts" id="hist-facts"></div>
+      <div class="grid two hist-charts">
+        <div>
+          <h4>Processor &amp; memory</h4>
+          <canvas class="chart" id="hist-cpu"></canvas>
+          <div class="legend"><span class="sw c1"></span>Processor <span class="sw c2"></span>Memory</div>
+        </div>
+        <div>
+          <h4>Temperature</h4>
+          <canvas class="chart" id="hist-temp"></canvas>
+          <div class="legend"><span class="sw c4"></span>Hottest sensor (°C)</div>
+        </div>
+        <div>
+          <h4>Internet use</h4>
+          <canvas class="chart" id="hist-net"></canvas>
+          <div class="legend"><span class="sw c3"></span>Download <span class="sw c4"></span>Upload</div>
+        </div>
+        <div>
+          <h4>Main drive</h4>
+          <canvas class="chart" id="hist-disk"></canvas>
+          <div class="legend"><span class="sw c5"></span>How full (%)</div>
+        </div>
+      </div>
+      <div class="empty" id="hist-empty" hidden>History starts now. Leave SysVision running and this page fills up, one point every minute.</div>
+    </section>
+
+    <!-- Alerts -->
+    <section class="card" id="alerts">
+      <div class="card-head">
+        <h3>Alerts</h3>
+        <span class="pill" id="tg-state"></span>
+      </div>
+      <p class="hint">SysVision watches your computer in the background and can send a message to your phone with Telegram when something needs attention.</p>
+      <div class="grid two">
+        <div>
+          <h4>When you get a message</h4>
+          <div class="kv" id="alert-rules"></div>
+        </div>
+        <div>
+          <h4>Latest alerts</h4>
+          <div id="alert-list"></div>
+        </div>
+      </div>
+      <div class="note" id="tg-help"></div>
+    </section>
+
     <section class="card">
       <div class="card-head"><h3>About this computer</h3></div>
       <div class="kv grid-kv" id="about"></div>
