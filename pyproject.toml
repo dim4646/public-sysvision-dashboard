@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sysvision"
+version = "1.0.0"
+description = "A clear, live dashboard of your computer for Linux and Windows"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.8"
+dependencies = ["psutil>=5.9"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: Microsoft :: Windows",
+  "Topic :: System :: Monitoring",
+]
+
+[project.scripts]
+sysvision = "sysvision.__main__:main"
+
+[tool.setuptools]
+packages = ["sysvision"]
+
+[tool.setuptools.package-data]
+sysvision = ["static/*"]

@@ -1,0 +1,502 @@
+/* SysVision front end. No external libraries: works offline. */
+(() => {
+  "use strict";
+
+  const HISTORY = 120; // seconds kept in the charts
+  const COLORS = {
+    cyan: "#2fd6ff", purple: "#b48cff", green: "#35e08f", gold: "#ffc24b",
+    blue: "#5b8cff", red: "#ff5a6e", amber: "#ffb020", grid: "rgba(255,255,255,0.06)",
+    muted: "#8ea3c8", track: "rgba(255,255,255,0.07)",
+  };
+  const hist = { cpu: [], mem: [], down: [], up: [], read: [], write: [] };
+  let info = null;
+
+  // ---------- helpers ----------
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+
+  function bytes(n, digits = 1) {
+    if (n == null || isNaN(n)) return "–";
+    const u = ["B", "KB", "MB", "GB", "TB", "PB"];
+    let i = 0;
+    while (Math.abs(n) >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+    return `${n.toFixed(i === 0 ? 0 : digits)} ${u[i]}`;
+  }
+  const rate = (n) => (n == null ? "–" : `${bytes(n)}/s`);
+  function bits(n) {
+    if (n == null) return "–";
+    const b = n * 8;
+    if (b >= 1e9) return `${(b / 1e9).toFixed(1)} Gbps`;
+    if (b >= 1e6) return `${(b / 1e6).toFixed(1)} Mbps`;
+    if (b >= 1e3) return `${(b / 1e3).toFixed(0)} kbps`;
+    return `${b.toFixed(0)} bps`;
+  }
+  function duration(sec) {
+    if (sec == null) return "–";
+    const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
+    if (d) return `${d} day${d > 1 ? "s" : ""} ${h} h`;
+    if (h) return `${h} h ${m} min`;
+    return `${m} min`;
+  }
+  // green -> amber -> red depending on level
+  function levelColor(p, warn = 70, bad = 90) {
+    if (p >= bad) return COLORS.red;
+    if (p >= warn) return COLORS.amber;
+    return COLORS.green;
+  }
+  function word(p, warn = 70, bad = 90) {
+    if (p >= bad) return ["Very busy", "bad"];
+    if (p >= warn) return ["Busy", "warn"];
+    if (p >= 30) return ["Normal", "ok"];
+    return ["Relaxed", "ok"];
+  }
+  function push(arr, v) { arr.push(v); if (arr.length > HISTORY) arr.shift(); }
+
+  function setupCanvas(canvas) {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(rect.width, 10), h = Math.max(rect.height, 10);
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    return { ctx, w, h };
+  }
+
+  // ---------- ring gauge ----------
+  function gauge(canvas, value, label, color, caption) {
+    const { ctx, w, h } = setupCanvas(canvas);
+    const cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 12;
+    const start = Math.PI * 0.75, end = Math.PI * 2.25;
+    ctx.lineCap = "round";
+    ctx.lineWidth = 14;
+    ctx.strokeStyle = COLORS.track;
+    ctx.beginPath(); ctx.arc(cx, cy, r, start, end); ctx.stroke();
+    if (value != null) {
+      const v = Math.max(0, Math.min(100, value));
+      const grad = ctx.createLinearGradient(0, h, w, 0);
+      grad.addColorStop(0, color);
+      grad.addColorStop(1, shade(color));
+      ctx.strokeStyle = grad;
+      ctx.shadowColor = color; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.arc(cx, cy, r, start, start + (end - start) * (v / 100)); ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+    ctx.fillStyle = "#e8f0ff";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = `700 ${Math.round(r * 0.42)}px "Segoe UI", Ubuntu, sans-serif`;
+    ctx.fillText(label, cx, cy - 4);
+    ctx.fillStyle = color;
+    ctx.font = `600 ${Math.round(r * 0.17)}px "Segoe UI", Ubuntu, sans-serif`;
+    ctx.fillText(caption, cx, cy + r * 0.38);
+  }
+  function shade(hex) { // lighter variant for gradients
+    const n = parseInt(hex.slice(1), 16);
+    const r = Math.min(255, (n >> 16) + 60), g = Math.min(255, ((n >> 8) & 255) + 60), b = Math.min(255, (n & 255) + 60);
+    return `rgb(${r},${g},${b})`;
+  }
+
+  // ---------- line chart ----------
+  function lineChart(canvas, series, opts = {}) {
+    const { ctx, w, h } = setupCanvas(canvas);
+    const padL = 54, padR = 10, padT = 10, padB = 22;
+    const cw = w - padL - padR, ch = h - padT - padB;
+    let max = opts.max;
+    if (max == null) {
+      max = Math.max(1, ...series.flatMap((s) => s.data));
+      max = niceMax(max);
+    }
+    ctx.font = '11px "Segoe UI", Ubuntu, sans-serif';
+    ctx.fillStyle = COLORS.muted; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    ctx.strokeStyle = COLORS.grid; ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + ch - (ch * i) / 4;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+      ctx.fillText(opts.fmt ? opts.fmt((max * i) / 4) : `${Math.round((max * i) / 4)}`, padL - 8, y);
+    }
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ["2 min ago", "1 min ago", "now"].forEach((t, i) => ctx.fillText(t, padL + (cw * i) / 2, h - padB + 6));
+
+    for (const s of series) {
+      const d = s.data;
+      if (d.length < 2) continue;
+      const step = cw / (HISTORY - 1);
+      const x0 = padL + cw - (d.length - 1) * step;
+      const pts = d.map((v, i) => [x0 + i * step, padT + ch - (Math.min(v, max) / max) * ch]);
+      // area
+      const grad = ctx.createLinearGradient(0, padT, 0, padT + ch);
+      grad.addColorStop(0, s.color + "55");
+      grad.addColorStop(1, s.color + "00");
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], padT + ch);
+      smooth(ctx, pts, true);
+      ctx.lineTo(pts[pts.length - 1][0], padT + ch);
+      ctx.closePath();
+      ctx.fillStyle = grad; ctx.fill();
+      // line
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      smooth(ctx, pts, false);
+      ctx.strokeStyle = s.color; ctx.lineWidth = 2.2;
+      ctx.shadowColor = s.color; ctx.shadowBlur = 8;
+      ctx.stroke(); ctx.shadowBlur = 0;
+      // last point
+      const [lx, ly] = pts[pts.length - 1];
+      ctx.beginPath(); ctx.arc(lx, ly, 3.5, 0, Math.PI * 2); ctx.fillStyle = s.color; ctx.fill();
+    }
+  }
+  function smooth(ctx, pts, fromBase) {
+    if (fromBase) ctx.lineTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+      const mx = (x0 + x1) / 2;
+      ctx.bezierCurveTo(mx, y0, mx, y1, x1, y1);
+    }
+  }
+  function niceMax(v) {
+    const p = Math.pow(10, Math.floor(Math.log10(v)));
+    const n = v / p;
+    const m = n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10;
+    return m * p;
+  }
+
+  // ---------- donut ----------
+  function donut(canvas, parts, centerText, centerSub) {
+    const { ctx, w, h } = setupCanvas(canvas);
+    const cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 14;
+    const total = parts.reduce((a, p) => a + p.value, 0) || 1;
+    let a = -Math.PI / 2;
+    ctx.lineWidth = 18;
+    for (const p of parts) {
+      const da = (p.value / total) * Math.PI * 2;
+      if (da <= 0) continue;
+      ctx.beginPath(); ctx.strokeStyle = p.color; ctx.arc(cx, cy, r, a, a + da); ctx.stroke();
+      a += da;
+    }
+    ctx.fillStyle = "#e8f0ff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = `700 ${Math.round(r * 0.34)}px "Segoe UI", Ubuntu, sans-serif`;
+    ctx.fillText(centerText, cx, cy - 6);
+    ctx.fillStyle = COLORS.muted;
+    ctx.font = `500 ${Math.round(r * 0.15)}px "Segoe UI", Ubuntu, sans-serif`;
+    ctx.fillText(centerSub, cx, cy + r * 0.3);
+  }
+
+  function meter(pct, color) {
+    return `<div class="meter"><div style="width:${Math.max(0, Math.min(100, pct)).toFixed(1)}%;background:${color}"></div></div>`;
+  }
+
+  // ---------- rendering ----------
+  function renderInfo() {
+    $("subtitle").textContent = `${info.hostname} · ${info.os}`;
+    const about = [
+      ["Computer name", info.hostname],
+      ["Operating system", info.os],
+      ["Computer model", info.computer_model],
+      ["Processor", info.cpu_model],
+      ["Cores", `${info.cpu_physical_cores} physical · ${info.cpu_logical_cores} logical`],
+      ["Max speed", info.cpu_max_mhz ? `${(info.cpu_max_mhz / 1000).toFixed(2)} GHz` : "Not reported"],
+      ["Memory installed", bytes(info.memory_total)],
+      ["Swap / page file", bytes(info.swap_total)],
+      ["Graphics", info.gpu_names.length ? info.gpu_names.join(" · ") : "Not reported"],
+      ["System version", info.kernel],
+      ["Architecture", info.architecture],
+      ["Switched on since", new Date(info.boot_time).toLocaleString()],
+    ];
+    $("about").innerHTML = about.map(([k, v]) => `<div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>`).join("");
+    $("core-info").textContent = `${info.cpu_logical_cores} cores`;
+  }
+
+  function health(d) {
+    const issues = [];
+    const mainDisk = pickMainDisk(d.disks);
+    const hottest = d.temperatures.length ? Math.max(...d.temperatures.map((t) => t.current)) : null;
+    if (d.cpu.total >= 90) issues.push(["bad", "the processor is working at full power"]);
+    else if (d.cpu.total >= 75) issues.push(["warn", "the processor is quite busy"]);
+    if (d.memory.percent >= 92) issues.push(["bad", "memory is almost full, so apps may slow down"]);
+    else if (d.memory.percent >= 80) issues.push(["warn", "memory is getting full"]);
+    if (mainDisk && mainDisk.percent >= 95) issues.push(["bad", `the ${mainDisk.mount} drive is almost full`]);
+    else if (mainDisk && mainDisk.percent >= 85) issues.push(["warn", `the ${mainDisk.mount} drive is getting full`]);
+    if (hottest != null && hottest >= 90) issues.push(["bad", "it is running very hot"]);
+    else if (hottest != null && hottest >= 80) issues.push(["warn", "it is running warm"]);
+    if (d.battery && !d.battery.plugged && d.battery.percent <= 15) issues.push(["bad", "the battery is low"]);
+
+    const level = issues.some((i) => i[0] === "bad") ? "bad" : issues.length ? "warn" : "ok";
+    const icon = $("health-icon");
+    icon.className = `health-icon ${level}`;
+    icon.textContent = level === "ok" ? "✓" : "!";
+    $("health-title").textContent = {
+      ok: "Your computer is running smoothly",
+      warn: "Your computer is working hard",
+      bad: "Your computer needs attention",
+    }[level];
+    $("health-detail").textContent = level === "ok"
+      ? "Processor, memory, storage and temperatures all look good right now."
+      : "Right now " + issues.map((i) => i[1]).join(", ") + ".";
+    const facts = [
+      [duration(d.uptime_seconds), "Switched on"],
+      [String(d.processes.total), "Running programs"],
+      [d.network.connections != null ? String(d.network.connections) : "–", "Network links"],
+    ];
+    $("health-facts").innerHTML = facts.map(([v, l]) => `<div class="fact"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join("");
+  }
+
+  function pickMainDisk(disks) {
+    if (!disks.length) return null;
+    return disks.find((x) => x.mount === "/" || /^C:\\?$/i.test(x.mount)) || disks[0];
+  }
+
+  function renderGauges(d) {
+    const g = (key) => document.querySelector(`.gauge[data-key="${key}"] canvas`);
+    const [cw] = word(d.cpu.total, 70, 90);
+    gauge(g("cpu"), d.cpu.total, `${Math.round(d.cpu.total)}%`, levelColor(d.cpu.total), cw);
+    $("g-cpu-sub").textContent = d.cpu.mhz ? `${(d.cpu.mhz / 1000).toFixed(2)} GHz now` : `${info.cpu_logical_cores} cores`;
+
+    const [mw] = word(d.memory.percent, 80, 92);
+    gauge(g("mem"), d.memory.percent, `${Math.round(d.memory.percent)}%`, levelColor(d.memory.percent, 80, 92), mw);
+    $("g-mem-sub").textContent = `${bytes(d.memory.used)} of ${bytes(d.memory.total)}`;
+
+    const md = pickMainDisk(d.disks);
+    if (md) {
+      const cap = md.percent >= 95 ? "Almost full" : md.percent >= 85 ? "Getting full" : "Plenty of space";
+      gauge(g("disk"), md.percent, `${Math.round(md.percent)}%`, levelColor(md.percent, 85, 95), cap);
+      $("g-disk-sub").textContent = `${bytes(md.free)} free of ${bytes(md.total)}`;
+    } else {
+      gauge(g("disk"), null, "–", COLORS.muted, "Not found");
+    }
+
+    const temps = d.temperatures;
+    const gpuTemps = d.gpus.filter((x) => x.temperature != null).map((x) => x.temperature);
+    const all = temps.map((t) => t.current).concat(gpuTemps);
+    if (all.length) {
+      const hot = Math.max(...all);
+      const cap = hot >= 80 ? "Hot" : hot >= 60 ? "Warm" : "Cool";
+      gauge(g("temp"), Math.min(100, hot), `${Math.round(hot)}°`, levelColor(hot, 60, 80), cap);
+      $("g-temp-title").textContent = "Temperature";
+      $("g-temp-sub").textContent = `${all.length} sensor${all.length > 1 ? "s" : ""}`;
+    } else if (d.battery) {
+      const p = d.battery.percent;
+      gauge(g("temp"), p, `${Math.round(p)}%`, p <= 15 ? COLORS.red : p <= 30 ? COLORS.amber : COLORS.green,
+        d.battery.plugged ? "Charging" : "On battery");
+      $("g-temp-title").textContent = "Battery";
+      $("g-temp-hint").textContent = "How much charge is left in the battery.";
+      $("g-temp-sub").textContent = d.battery.seconds_left ? `${duration(d.battery.seconds_left)} left` : "";
+    } else {
+      gauge(g("temp"), null, "–", COLORS.muted, "No sensor");
+      $("g-temp-sub").textContent = "This computer does not share temperatures";
+    }
+  }
+
+  function renderCharts(d) {
+    push(hist.cpu, d.cpu.total);
+    push(hist.mem, d.memory.percent);
+    push(hist.down, d.network.down_bps);
+    push(hist.up, d.network.up_bps);
+    push(hist.read, d.disk_io.read_bps || 0);
+    push(hist.write, d.disk_io.write_bps || 0);
+
+    lineChart($("chart-cpu"), [
+      { data: hist.mem, color: COLORS.purple },
+      { data: hist.cpu, color: COLORS.cyan },
+    ], { max: 100, fmt: (v) => `${Math.round(v)}%` });
+    $("cpu-now").textContent = `${Math.round(d.cpu.total)}% now`;
+
+    lineChart($("chart-net"), [
+      { data: hist.up, color: COLORS.gold },
+      { data: hist.down, color: COLORS.green },
+    ], { fmt: (v) => bits(v) });
+    $("net-now").textContent = `↓ ${bits(d.network.down_bps)}  ↑ ${bits(d.network.up_bps)}`;
+
+    lineChart($("chart-disk"), [
+      { data: hist.write, color: COLORS.red },
+      { data: hist.read, color: COLORS.blue },
+    ], { fmt: (v) => rate(v) });
+    $("disk-now").textContent = d.disk_io.read_bps == null ? "Not reported"
+      : `Read ${rate(d.disk_io.read_bps)} · Save ${rate(d.disk_io.write_bps)}`;
+  }
+
+  function renderCores(d) {
+    const box = $("cores");
+    if (box.children.length !== d.cpu.per_core.length) {
+      box.innerHTML = d.cpu.per_core.map((_, i) =>
+        `<div class="core"><div class="bar"><div class="fill"></div></div><div class="p">0%</div><div class="n">Core ${i + 1}</div></div>`).join("");
+    }
+    d.cpu.per_core.forEach((p, i) => {
+      const el = box.children[i];
+      const c = levelColor(p);
+      const fill = el.querySelector(".fill");
+      fill.style.height = `${Math.max(2, p)}%`;
+      fill.style.background = `linear-gradient(180deg, ${shade(c)}, ${c})`;
+      fill.style.boxShadow = p > 50 ? `0 0 16px ${c}` : "none";
+      el.querySelector(".p").textContent = `${Math.round(p)}%`;
+    });
+  }
+
+  function renderDisks(d) {
+    if (!d.disks.length) { $("disks").innerHTML = '<div class="empty">No drives found.</div>'; return; }
+    $("disks").innerHTML = d.disks.map((x) => {
+      const c = levelColor(x.percent, 85, 95);
+      return `<div class="row">
+        <div class="row-top"><b>${esc(x.mount)}</b><span>${bytes(x.used)} used of ${bytes(x.total)}</span></div>
+        ${meter(x.percent, c)}
+        <div class="note">${bytes(x.free)} free · ${x.percent.toFixed(0)}% full${x.fstype ? " · " + esc(x.fstype) : ""}</div>
+      </div>`;
+    }).join("");
+  }
+
+  function renderMemory(d) {
+    const m = d.memory;
+    donut($("mem-donut"), [
+      { value: m.used, color: COLORS.purple },
+      { value: m.available, color: "rgba(255,255,255,0.08)" },
+    ], `${Math.round(m.percent)}%`, "in use");
+    const rows = [
+      [`<span class="sw c2"></span>In use`, bytes(m.used)],
+      [`<span class="sw" style="background:rgba(255,255,255,0.25)"></span>Free to use`, bytes(m.available)],
+      ["Total installed", bytes(m.total)],
+      ["Swap / page file", m.swap_total ? `${bytes(m.swap_used)} of ${bytes(m.swap_total)}` : "Not used"],
+    ];
+    $("mem-list").innerHTML = rows.map(([k, v]) => `<div class="k">${k}</div><div class="v">${esc(v)}</div>`).join("");
+  }
+
+  function renderGpus(d) {
+    if (d.gpus.length) {
+      $("gpus").innerHTML = d.gpus.map((g) => {
+        const memPct = g.memory_total ? (g.memory_used / g.memory_total) * 100 : null;
+        return `<div class="gpu"><div class="gpu-name">${esc(g.name)}</div>
+          ${g.load != null ? `<div class="row"><div class="row-top"><b>Working</b><span>${g.load.toFixed(0)}%</span></div>${meter(g.load, levelColor(g.load))}</div>` : ""}
+          ${memPct != null ? `<div class="row"><div class="row-top"><b>Video memory</b><span>${bytes(g.memory_used)} of ${bytes(g.memory_total)}</span></div>${meter(memPct, COLORS.blue)}</div>` : ""}
+          <div class="kv">
+            ${g.temperature != null ? `<div class="k">Temperature</div><div class="v">${g.temperature.toFixed(0)} °C</div>` : ""}
+            ${g.power_w != null ? `<div class="k">Power</div><div class="v">${g.power_w.toFixed(0)} W</div>` : ""}
+            ${g.fan != null ? `<div class="k">Fan</div><div class="v">${g.fan.toFixed(0)}%</div>` : ""}
+          </div></div>`;
+      }).join("");
+    } else if (info.gpu_names.length) {
+      $("gpus").innerHTML = info.gpu_names.map((n) => `<div class="row"><div class="row-top"><b>${esc(n)}</b><span class="pill ok">Found</span></div></div>`).join("")
+        + '<div class="note">Live graphics readings are shown for NVIDIA cards (with their driver) and AMD cards on Linux.</div>';
+    } else {
+      $("gpus").innerHTML = '<div class="empty">No separate graphics card was found.<br>The processor is probably drawing the screen, which is normal for most office computers.</div>';
+    }
+  }
+
+  function renderTemps(d) {
+    const list = d.temperatures.slice().sort((a, b) => b.current - a.current).slice(0, 8);
+    if (!list.length) {
+      $("temps").innerHTML = `<div class="empty">This computer does not share its temperature readings.${info.platform === "windows"
+        ? "<br>On Windows this is common. Running the dashboard as administrator can sometimes help." : ""}</div>`;
+      return;
+    }
+    $("temps").innerHTML = list.map((t) => {
+      const c = levelColor(t.current, 60, 80);
+      const tag = t.current >= 80 ? ["Hot", "bad"] : t.current >= 60 ? ["Warm", "warn"] : ["Cool", "ok"];
+      return `<div class="row"><div class="row-top"><b>${esc(friendlySensor(t))}</b>
+        <span>${t.current.toFixed(0)} °C <span class="pill ${tag[1]}">${tag[0]}</span></span></div>
+        ${meter(t.current, c)}</div>`;
+    }).join("") + (d.fans.length ? `<div class="note">Fans: ${d.fans.map((f) => `${esc(f.label)} ${f.rpm} rpm`).join(" · ")}</div>` : "");
+  }
+  function friendlySensor(t) {
+    const chip = (t.chip || "").toLowerCase(), label = t.label || "";
+    if (/coretemp|k10temp|zenpower|cpu/.test(chip) || /package|tctl|tdie/i.test(label)) {
+      return /core \d/i.test(label) ? `Processor ${label.toLowerCase()}` : "Processor";
+    }
+    if (/nvme/.test(chip)) return "Fast drive (NVMe)";
+    if (/amdgpu|nouveau|radeon/.test(chip)) return "Graphics card";
+    if (/acpitz|acpi/.test(chip)) return label.startsWith("System") ? label : "Motherboard";
+    if (/iwlwifi|wifi/.test(chip)) return "Wi-Fi card";
+    if (/battery|bat/.test(chip)) return "Battery";
+    return label || chip;
+  }
+
+  function renderIfaces(d) {
+    const list = d.network.interfaces.slice(0, 6);
+    let html = list.map((i) => {
+      const kind = /wl|wi-?fi|wlan|wireless/i.test(i.name) ? "Wi-Fi" : /eth|en[ops]|ethernet/i.test(i.name) ? "Cable" : "Link";
+      const state = i.up ? (i.ipv4.length ? ["Connected", "ok"] : ["On, no address", "warn"]) : ["Off", "off"];
+      return `<div class="iface"><div class="top-line"><b>${esc(i.name)} <span class="muted small">${kind}</span></b>
+        <span class="pill ${state[1]}">${state[0]}</span></div>
+        <div class="addr">${i.ipv4.length ? "IP " + esc(i.ipv4.join(", ")) : ""}${i.speed_mbps ? ` · ${i.speed_mbps} Mbps` : ""}${i.mac ? ` · MAC ${esc(i.mac)}` : ""}</div></div>`;
+    }).join("");
+    html += `<div class="kv" style="margin-top:12px">
+      <div class="k">Downloaded since start</div><div class="v">${bytes(d.network.total_recv)}</div>
+      <div class="k">Uploaded since start</div><div class="v">${bytes(d.network.total_sent)}</div></div>`;
+    $("ifaces").innerHTML = html || '<div class="empty">No network connections.</div>';
+  }
+
+  function renderPower(d) {
+    const b = d.battery;
+    if (!b) {
+      $("power").innerHTML = '<div class="empty">No battery found.<br>This computer runs on mains power.</div>';
+      return;
+    }
+    const c = b.percent <= 15 ? COLORS.red : b.percent <= 30 ? COLORS.amber : COLORS.green;
+    $("power").innerHTML = `<div class="big-number" style="color:${c}">${b.percent.toFixed(0)}%</div>
+      ${meter(b.percent, c)}
+      <div class="kv" style="margin-top:12px">
+        <div class="k">Power cable</div><div class="v">${b.plugged ? "Plugged in" : "Not plugged in"}</div>
+        <div class="k">Time left</div><div class="v">${b.plugged ? "Charging" : (b.seconds_left ? duration(b.seconds_left) : "Calculating…")}</div>
+      </div>`;
+  }
+
+  function renderProcs(d) {
+    const max = Math.max(1, ...d.processes.by_cpu.map((p) => p.cpu));
+    $("top-cpu").innerHTML = "<tr><th>App</th><th class='num'>Processor</th><th class='num'>Memory</th></tr>" +
+      d.processes.by_cpu.map((p) => `<tr><td class="name">${esc(p.name)}</td>
+        <td class="num"><span class="mini"><i style="width:${(p.cpu / max) * 100}%"></i></span>${p.cpu.toFixed(1)}%</td>
+        <td class="num">${bytes(p.memory)}</td></tr>`).join("");
+    const mmax = Math.max(1, ...d.processes.by_memory.map((p) => p.memory));
+    $("top-mem").innerHTML = "<tr><th>App</th><th class='num'>Memory</th><th class='num'>Share</th></tr>" +
+      d.processes.by_memory.map((p) => `<tr><td class="name">${esc(p.name)}</td>
+        <td class="num"><span class="mini"><i style="width:${(p.memory / mmax) * 100}%;background:${COLORS.purple}"></i></span>${bytes(p.memory)}</td>
+        <td class="num">${((p.memory / d.memory.total) * 100).toFixed(1)}%</td></tr>`).join("");
+    $("proc-count").textContent = `${d.processes.total} running`;
+  }
+
+  let last = null;
+  function render(d) {
+    last = d;
+    health(d);
+    renderGauges(d);
+    renderCharts(d);
+    renderCores(d);
+    renderDisks(d);
+    renderMemory(d);
+    renderGpus(d);
+    renderTemps(d);
+    renderIfaces(d);
+    renderPower(d);
+    renderProcs(d);
+  }
+
+  async function tick() {
+    try {
+      const r = await fetch("/api/live", { cache: "no-store" });
+      render(await r.json());
+      document.querySelector(".live").style.opacity = 1;
+    } catch (e) {
+      document.querySelector(".live").style.opacity = 0.3;
+    }
+  }
+
+  function clock() { $("clock").textContent = new Date().toLocaleString(); }
+
+  async function start() {
+    clock(); setInterval(clock, 1000);
+    try {
+      info = await (await fetch("/api/info")).json();
+    } catch (e) {
+      $("subtitle").textContent = "Cannot reach the dashboard program. Is it still running?";
+      return;
+    }
+    renderInfo();
+    $("footer-ver").textContent = `Python ${info.python}`;
+    await tick();
+    setInterval(tick, 1000);
+    window.addEventListener("resize", () => last && (renderGauges(last), renderCharts(last)));
+  }
+  start();
+})();

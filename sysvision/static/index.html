@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SysVision</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><rect x="3" y="5" width="26" height="17" rx="3"/><path d="M11 27h10M16 22v5"/><path class="pulse" d="M7 14h4l2-4 3 8 2-4h7"/></svg>
+      </div>
+      <div>
+        <h1>SysVision</h1>
+        <p id="subtitle" class="muted">Reading your computer…</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <div class="live"><span class="dot"></span> Live</div>
+      <div id="clock" class="clock"></div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Overall health in plain words -->
+    <section class="health card" id="health">
+      <div class="health-icon" id="health-icon"></div>
+      <div class="health-text">
+        <h2 id="health-title">Checking your computer…</h2>
+        <p id="health-detail" class="muted"></p>
+      </div>
+      <div class="health-facts" id="health-facts"></div>
+    </section>
+
+    <!-- Big gauges -->
+    <section class="gauges">
+      <div class="card gauge" data-key="cpu">
+        <canvas width="200" height="200"></canvas>
+        <h3>Processor</h3>
+        <p class="hint">How hard the "brain" of your computer is working.</p>
+        <p class="sub" id="g-cpu-sub"></p>
+      </div>
+      <div class="card gauge" data-key="mem">
+        <canvas width="200" height="200"></canvas>
+        <h3>Memory (RAM)</h3>
+        <p class="hint">Short-term workspace for open apps and tabs.</p>
+        <p class="sub" id="g-mem-sub"></p>
+      </div>
+      <div class="card gauge" data-key="disk">
+        <canvas width="200" height="200"></canvas>
+        <h3>Main drive</h3>
+        <p class="hint">How full the storage that keeps your files is.</p>
+        <p class="sub" id="g-disk-sub"></p>
+      </div>
+      <div class="card gauge" data-key="temp">
+        <canvas width="200" height="200"></canvas>
+        <h3 id="g-temp-title">Temperature</h3>
+        <p class="hint" id="g-temp-hint">How warm the hottest part inside is.</p>
+        <p class="sub" id="g-temp-sub"></p>
+      </div>
+    </section>
+
+    <!-- Live charts -->
+    <section class="grid two">
+      <div class="card">
+        <div class="card-head">
+          <h3>Processor activity <span class="muted small">last 2 minutes</span></h3>
+          <span class="badge" id="cpu-now">0%</span>
+        </div>
+        <canvas class="chart" id="chart-cpu"></canvas>
+        <div class="legend"><span class="sw c1"></span>Processor <span class="sw c2"></span>Memory</div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3>Internet &amp; network traffic <span class="muted small">last 2 minutes</span></h3>
+          <span class="badge" id="net-now">0 B/s</span>
+        </div>
+        <canvas class="chart" id="chart-net"></canvas>
+        <div class="legend"><span class="sw c3"></span>Download (coming in) <span class="sw c4"></span>Upload (going out)</div>
+      </div>
+    </section>
+
+    <section class="grid two">
+      <div class="card">
+        <div class="card-head">
+          <h3>Each processor core</h3>
+          <span class="muted small" id="core-info"></span>
+        </div>
+        <p class="hint">Your processor is split into cores that work side by side. Busy cores glow brighter.</p>
+        <div class="cores" id="cores"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3>Drive activity <span class="muted small">last 2 minutes</span></h3>
+          <span class="badge" id="disk-now">0 B/s</span>
+        </div>
+        <canvas class="chart" id="chart-disk"></canvas>
+        <div class="legend"><span class="sw c5"></span>Reading files <span class="sw c6"></span>Saving files</div>
+      </div>
+    </section>
+
+    <section class="grid three">
+      <div class="card">
+        <div class="card-head"><h3>Storage</h3></div>
+        <p class="hint">Every drive and how much space is left.</p>
+        <div id="disks"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Memory breakdown</h3></div>
+        <p class="hint">What your memory is doing right now.</p>
+        <canvas id="mem-donut" width="220" height="220" class="donut"></canvas>
+        <div id="mem-list" class="kv"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Graphics card</h3></div>
+        <p class="hint">Draws everything you see on screen, games and video.</p>
+        <div id="gpus"></div>
+      </div>
+    </section>
+
+    <section class="grid three">
+      <div class="card">
+        <div class="card-head"><h3>Temperatures</h3></div>
+        <p class="hint">Under 60 °C is cool, 60–80 °C is warm, over 80 °C is hot.</p>
+        <div id="temps"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Network connections</h3></div>
+        <p class="hint">How this computer connects to your network and the internet.</p>
+        <div id="ifaces"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Power &amp; battery</h3></div>
+        <p class="hint">Battery level, or mains power for desktop computers.</p>
+        <div id="power"></div>
+      </div>
+    </section>
+
+    <section class="grid two">
+      <div class="card">
+        <div class="card-head">
+          <h3>Apps using the processor most</h3>
+          <span class="muted small" id="proc-count"></span>
+        </div>
+        <table class="table" id="top-cpu"></table>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Apps using the most memory</h3></div>
+        <table class="table" id="top-mem"></table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h3>About this computer</h3></div>
+      <div class="kv grid-kv" id="about"></div>
+    </section>
+  </main>
+
+  <footer class="muted small">
+    Updates every second · Runs only on this computer, nothing is sent anywhere ·
+    <span id="footer-ver"></span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
