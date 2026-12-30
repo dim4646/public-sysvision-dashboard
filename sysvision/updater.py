@@ -21,7 +21,7 @@ import urllib.request
 import zipfile
 
 from . import __version__
-from .config import PROJECT_DIR
+from .config import FROZEN, PROJECT_DIR
 
 REPO = "dim4646/public-sysvision-dashboard"
 RELEASES_URL = f"https://github.com/{REPO}/releases"
@@ -52,6 +52,8 @@ def _get_json(url: str, timeout: float = 10):
 
 
 def install_method() -> str:
+    if FROZEN:
+        return "installer"
     if os.path.isdir(os.path.join(PROJECT_DIR, ".git")) and shutil.which("git"):
         return "git"
     return "download"
@@ -73,6 +75,7 @@ class Updater:
             "updating": False,
         }
         self._zip_url = None
+        self._setup_url = None
         self._lock = threading.Lock()
 
     def check(self) -> dict:
@@ -83,6 +86,9 @@ class Updater:
                 rel = _get_json(API_LATEST)
                 tag, notes = rel.get("tag_name", ""), rel.get("body") or ""
                 url, zip_url = rel.get("html_url") or RELEASES_URL, rel.get("zipball_url")
+                self._setup_url = next((a["browser_download_url"] for a in rel.get("assets", [])
+                                        if a.get("name", "").lower().endswith(".exe")
+                                        and "setup" in a.get("name", "").lower()), None)
             except Exception:  # no releases yet: fall back to tags
                 tags = _get_json(API_TAGS)
                 tags.sort(key=lambda t: parse_version(t["name"]), reverse=True)
@@ -90,9 +96,12 @@ class Updater:
                     raise RuntimeError("No versions published yet")
                 tag, notes, url, zip_url = tags[0]["name"], "", RELEASES_URL, tags[0].get("zipball_url")
             self._zip_url = zip_url
+            newer = parse_version(tag) > parse_version(__version__)
+            if FROZEN and not self._setup_url:
+                newer = False  # the Windows installer for this version is not ready yet
             self.state.update({
                 "latest": tag.lstrip("vV"),
-                "available": parse_version(tag) > parse_version(__version__),
+                "available": newer,
                 "notes": notes[:2000],
                 "url": url,
                 "error": None,
@@ -142,6 +151,22 @@ class Updater:
                 else:
                     shutil.copy2(s, d)
 
+    def _run_installer(self) -> None:
+        """Windows installer version: download the new Setup file and run it."""
+        if not self._setup_url or not self._setup_url.startswith(f"https://github.com/{REPO}/releases/download/"):
+            raise RuntimeError("No installer found for the new version")
+        req = urllib.request.Request(self._setup_url, headers={"User-Agent": f"SysVision/{__version__}"})
+        with urllib.request.urlopen(req, timeout=300) as resp:
+            data = resp.read()
+        path = os.path.join(tempfile.gettempdir(), f"SysVision-Setup-{self.state['latest']}.exe")
+        with open(path, "wb") as fh:
+            fh.write(data)
+        # /SILENT shows a progress window; the installer closes this copy and starts the new one.
+        subprocess.Popen([path, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"],
+                         creationflags=0x00000008)
+        time.sleep(1)
+        os._exit(0)
+
     def apply(self) -> None:
         """Install the new version, then restart SysVision. Runs in a background thread."""
         with self._lock:
@@ -149,6 +174,9 @@ class Updater:
                 return
             self.state["updating"] = True
         try:
+            if install_method() == "installer":
+                self._run_installer()
+                return
             if install_method() == "git":
                 self._git_pull()
             else:
@@ -171,6 +199,7 @@ def restart() -> None:
         args.append("--no-browser")  # the page that asked reloads by itself
     time.sleep(1)
     os.chdir(PROJECT_DIR)
+    os.environ["SYSVISION_RESTARTING"] = "1"
     if sys.platform.startswith("win"):
         subprocess.Popen([sys.executable, "-m", "sysvision", *args], cwd=PROJECT_DIR,
                          creationflags=0x00000008 | 0x00000200)  # DETACHED_PROCESS | NEW_PROCESS_GROUP

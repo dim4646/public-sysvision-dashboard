@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import threading
 import webbrowser
 
@@ -12,6 +13,18 @@ from . import __version__
 from . import config as config_mod
 from .alerts import send_telegram
 from .server import make_server
+
+
+def _already_running(port: int) -> bool:
+    import json
+    import urllib.request
+
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(f"http://127.0.0.1:{port}/api/info", timeout=1.5) as resp:
+            return "cpu_model" in json.loads(resp.read().decode())
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def main() -> None:
@@ -32,6 +45,13 @@ def main() -> None:
                                 f"✅ SysVision on {socket.gethostname()} can send you alerts.")
         print("Test message sent. Check Telegram." if ok else f"Not sent: {err}")
         raise SystemExit(0 if ok else 1)
+
+    url = f"http://127.0.0.1:{args.port}/"
+    if not os.environ.pop("SYSVISION_RESTARTING", None) and _already_running(args.port):
+        # SysVision is already running (for example started at sign-in): just show it.
+        if not args.no_browser:
+            webbrowser.open(url)
+        return
 
     server = make_server(port=args.port, history=not args.no_history)
     url = f"http://127.0.0.1:{server.server_address[1]}/"

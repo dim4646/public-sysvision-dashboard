@@ -21,7 +21,9 @@ import json
 import os
 import sys
 
-PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FROZEN = bool(getattr(sys, "frozen", False))  # True in the Windows installer version
+PROJECT_DIR = (os.path.dirname(sys.executable) if FROZEN
+               else os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 DEFAULTS: dict = {
     "telegram": {

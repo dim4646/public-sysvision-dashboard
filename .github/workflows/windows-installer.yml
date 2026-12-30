@@ -1,0 +1,57 @@
+name: Windows installer
+
+# Builds SysVision-Setup-<version>.exe and attaches it to the GitHub release.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Read version
+        id: ver
+        shell: bash
+        run: echo "version=$(python -c 'import sysvision; print(sysvision.__version__)')" >> "$GITHUB_OUTPUT"
+
+      - name: Build SysVision.exe
+        run: >
+          pyinstaller --noconfirm --clean --windowed --name SysVision
+          --add-data "sysvision/static;sysvision/static"
+          --collect-submodules sysvision
+          installer/sysvision_app.py
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          & $iscc "/DAppVersion=${{ steps.ver.outputs.version }}" installer\sysvision.iss
+
+      - name: Keep the installer as a build file
+        uses: actions/upload-artifact@v4
+        with:
+          name: SysVision-Setup-${{ steps.ver.outputs.version }}
+          path: dist/SysVision-Setup-*.exe
+
+      - name: Attach the installer to the release
+        if: github.event_name == 'release'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/SysVision-Setup-*.exe --clobber

@@ -21,7 +21,22 @@ Works on **Windows 10 / 11** and **Linux (Ubuntu and others)**. Free and open so
 
 ## Quick start
 
-### Windows
+### Windows (easiest: the installer)
+
+1. Go to the [latest release](https://github.com/dim4646/public-sysvision-dashboard/releases/latest)
+   and download **`SysVision-Setup-x.y.z.exe`** (under *Assets*).
+2. Double-click it and press **Next** a few times. Leave **"Start SysVision
+   automatically"** ticked if you want history and alerts to keep running.
+3. SysVision opens in your browser. Later, open it from the **Start menu**.
+
+No Python, no terminal, no administrator password. To remove it, use
+**Settings > Apps > SysVision > Uninstall**.
+
+**"Windows protected your PC"?** SysVision is free and not signed with a paid
+certificate, so Windows SmartScreen may warn you the first time. Click
+**More info**, then **Run anyway**. You only need to do this once.
+
+### Windows (from the code)
 
 1. Install **Python** from [python.org/downloads](https://www.python.org/downloads/).
    During setup, tick **"Add python.exe to PATH"**.
@@ -79,7 +94,10 @@ Windows PCs), SysVision says so in plain words instead of showing errors.
 
 Want SysVision always running, so the history and alerts never stop? Do this once.
 
-**Windows:** open the `scripts` folder and double-click
+**Windows installer:** tick *Start SysVision automatically* during setup (or run
+the installer again to change it).
+
+**Windows from the code:** open the `scripts` folder and double-click
 **`install-autostart-windows.bat`**. SysVision then starts in the background every
 time you sign in, and you get a **SysVision** shortcut on your desktop.
 To undo it, double-click `uninstall-autostart-windows.bat`.
@@ -123,7 +141,9 @@ bot**. Nothing is sent anywhere else.
 3. **Find your chat id.** In Telegram, search for **@userinfobot** and press
    **Start**. It replies with your **Id**, a number like `987654321`.
 4. **Add them to SysVision.** In the SysVision folder, make a copy of
-   `config.example.json` and name the copy **`config.json`**. Open it with any
+   `config.example.json` and name the copy **`config.json`**. With the Windows
+   installer, put `config.json` in `%APPDATA%\SysVision\` (paste that into the
+   File Explorer address bar; make the folder if it is missing). Open it with any
    text editor (Notepad on Windows, Text Editor on Ubuntu) and paste your token and
    chat id between the quotes:
 
@@ -136,7 +156,8 @@ bot**. Nothing is sent anywhere else.
 
 5. **Test it.** Run this in the SysVision folder. You should get a message at once.
 
-   Windows: `.venv\Scripts\python.exe -m sysvision --test-telegram`
+   Windows installer: restart SysVision; the **Alerts** part shows *Telegram on*.
+   Windows from the code: `.venv\Scripts\python.exe -m sysvision --test-telegram`
    Linux: `./.venv/bin/python -m sysvision --test-telegram`
 
 6. **Restart SysVision** (close it and start it again, or restart the computer if
@@ -183,6 +204,7 @@ until you click it.
 One click downloads the new version, keeps your `config.json` and your history,
 and restarts SysVision. The page reloads by itself after about a minute.
 
+- If you used the Windows installer, it downloads the new installer and runs it.
 - If you installed with `git clone`, the update runs `git pull`.
 - If you downloaded the ZIP, it downloads the new release from GitHub and replaces
   the program files.
@@ -257,6 +279,7 @@ sysvision/
   __main__.py      start-up: python -m sysvision
   static/          the dashboard page (HTML, CSS, JavaScript, no libraries)
 scripts/           start SysVision automatically (Linux and Windows)
+installer/         Windows installer (PyInstaller + Inno Setup), built by GitHub Actions
 tests/             checks (pytest)
 config.example.json  copy to config.json for alerts and history settings
 run.sh / run.bat   one-click start
