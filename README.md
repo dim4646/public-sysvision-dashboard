@@ -392,3 +392,7 @@ Contributions and ideas are welcome: open an issue or a pull request.
 ## License
 
 MIT License. See [LICENSE](LICENSE).
+
+---
+
+SysVision is made by [ProSecure Technology](https://prosecuretechnology.com.au), Gold Coast, Queensland.
