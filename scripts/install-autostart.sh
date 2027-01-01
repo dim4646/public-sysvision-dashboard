@@ -52,14 +52,17 @@ UNIT
 systemctl --user daemon-reload
 systemctl --user enable --now sysvision.service
 
-# 3. "SysVision" icon in the applications menu that opens the dashboard.
+# 3. "SysVision" icon in the applications menu. One click opens the dashboard,
+#    and starts SysVision first if it is not running (for example after Quit).
+OPENER="$APP_DIR/scripts/open-sysvision.sh"
+chmod +x "$OPENER"
 mkdir -p "$APPS_DIR"
 cat > "$APPS_DIR/sysvision.desktop" <<DESK
 [Desktop Entry]
 Type=Application
 Name=SysVision
 Comment=Live dashboard of this computer
-Exec=xdg-open $URL
+Exec="$OPENER"
 Icon=utilities-system-monitor
 Terminal=false
 Categories=System;Monitor;
@@ -72,17 +75,19 @@ if [ "$OPEN_BROWSER" = "1" ]; then
 [Desktop Entry]
 Type=Application
 Name=SysVision (open at login)
-Exec=sh -c "sleep 8; xdg-open $URL"
+Exec="$OPENER"
 Terminal=false
 X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=8
 DESK
 fi
+command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS_DIR" 2>/dev/null || true
 
 sleep 2
 if systemctl --user is-active --quiet sysvision.service; then
   echo
   echo "Done. SysVision is running and will start by itself every time you log in."
-  echo "Open it any time from the applications menu (SysVision) or at: $URL"
+  echo "Click the SysVision icon in the applications menu to open the dashboard (or go to: $URL)."
 else
   echo "The service did not start. See the reason with:  journalctl --user -u sysvision -n 30"
   exit 1

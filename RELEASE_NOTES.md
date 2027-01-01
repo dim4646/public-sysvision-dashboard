@@ -7,18 +7,29 @@ red) tell you at a glance if everything is fine. It runs only on your own comput
 
 ## What's new
 
-- **Windows installer:** download one file, double-click, press Next. No Python and no administrator password needed.
-- **Update button:** SysVision checks once a day for a new version. Click **Update now** and it updates itself, keeping your settings and history.
-- **Quit button:** stop SysVision from the dashboard (top right).
-- **History:** see how your computer did over the last hour, 24 hours or 7 days.
-- **Telegram alerts (optional):** get a message on your phone when the computer gets too hot, a drive or the memory is almost full, the processor is stuck at full power, or the battery is low.
-- **Start automatically:** keep SysVision running from the moment you sign in, on Windows and Linux.
+- **The SysVision icon now always opens the dashboard.** On Ubuntu / Linux, one click
+  on the SysVision icon in the applications menu opens the dashboard in your browser.
+  If SysVision is not running (for example after **Quit**), the icon starts it first.
+  If nothing opens, the reason is written to `~/.local/state/sysvision/open.log`.
+- **Windows (from the code):** the desktop shortcut made by `install-autostart-windows.bat`
+  now starts SysVision too if it is not running, then opens the dashboard.
+- Automatic start at login is unchanged: SysVision runs in the background and does not
+  open a window unless you chose `--open-browser`.
+
+### Already using SysVision on Ubuntu?
+
+Open a terminal in the SysVision folder and run:
+
+```bash
+git pull
+./scripts/install-autostart.sh
+```
 
 ## How to install
 
 ### Windows 10 / 11
 
-1. Under **Assets** below, download **SysVision-Setup-1.3.0.exe**.
+1. Under **Assets** below, download **SysVision-Setup-1.3.1.exe**.
 2. Double-click it and press **Next** a few times.
 3. SysVision opens in your browser. Later, open it from the **Start menu**.
 

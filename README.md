@@ -99,7 +99,8 @@ the installer again to change it).
 
 **Windows from the code:** open the `scripts` folder and double-click
 **`install-autostart-windows.bat`**. SysVision then starts in the background every
-time you sign in, and you get a **SysVision** shortcut on your desktop.
+time you sign in, and you get a **SysVision** shortcut on your desktop. Click it to
+open the dashboard: it starts SysVision first if it is not running.
 To undo it, double-click `uninstall-autostart-windows.bat`.
 
 **Ubuntu / Linux:** from inside the project folder, run:
@@ -110,6 +111,14 @@ To undo it, double-click `uninstall-autostart-windows.bat`.
 
 SysVision then runs in the background after every restart, and you get a
 **SysVision** icon in your applications menu. No sudo password needed.
+
+Click the **SysVision** icon and the dashboard opens in your browser. If SysVision
+is not running (for example after **Quit**), the icon starts it first and then opens
+the dashboard. If nothing opens, the reason is written to
+`~/.local/state/sysvision/open.log`.
+
+Already installed an older version? Run `./scripts/install-autostart.sh` again after
+updating, to get the new icon.
 
 - Also open the dashboard window at every login: `./scripts/install-autostart.sh --open-browser`
 - Check that it is running: `systemctl --user status sysvision`
@@ -130,7 +139,7 @@ SysVision then runs in the background after every restart, and you get a
 - **Windows:** right-click the taskbar, open **Task Manager**, find **SysVision**
   (or **pythonw** if you run it from the code) and choose **End task**.
 
-Quit stops SysVision until you open it again. Automatic start stays on.
+Quit stops SysVision until you open it again (click the SysVision icon or shortcut). Automatic start stays on.
 
 ---
 

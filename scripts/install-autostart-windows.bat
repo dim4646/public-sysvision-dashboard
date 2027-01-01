@@ -21,10 +21,9 @@ set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
   echo cd /d "%APP%"
   echo start "" "%APP%\.venv\Scripts\pythonw.exe" -m sysvision --no-browser
 )
-> "%USERPROFILE%\Desktop\SysVision.url" (
-  echo [InternetShortcut]
-  echo URL=http://127.0.0.1:8765/
-)
+REM Desktop shortcut: one click opens the dashboard, and starts SysVision first if it is not running.
+del "%USERPROFILE%\Desktop\SysVision.url" 2>nul
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=[Environment]::GetFolderPath('Desktop'); Remove-Item -ErrorAction SilentlyContinue (Join-Path $d 'SysVision.url'); $s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'SysVision.lnk')); $s.TargetPath='%APP%\.venv\Scripts\pythonw.exe'; $s.Arguments='-m sysvision'; $s.WorkingDirectory='%APP%'; $s.IconLocation='%SystemRoot%\System32\perfmon.exe,0'; $s.Description='Open the SysVision dashboard'; $s.Save()"
 start "" "%APP%\.venv\Scripts\pythonw.exe" -m sysvision --no-browser
 echo.
 echo Done. SysVision now starts by itself every time you sign in.
