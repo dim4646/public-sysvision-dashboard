@@ -82,6 +82,9 @@ starts in seconds.
 | **Top apps** | Apps using the most processor and the most memory |
 | **History** | The last hour, 24 hours or 7 days: average and busiest moment, hottest temperature, internet used, with charts |
 | **Open ports** | Which programs keep a door (port) open, in plain words, and whether other devices on your network can reach it (red) or only this computer (green) |
+| **Using the internet** | Which programs are connected to the internet now, and how much they use (amounts on Linux) |
+| **Disk health** | If a disk is healthy, starting to fail or failing, in plain words |
+| **IP addresses** | Your address on your own network and on the internet |
 | **Alerts** | Your alert limits and the latest alerts |
 | **Updates** | A banner with an Update button when a new version is out |
 | **About this computer** | Model, processor, cores, memory, operating system, graphics |
@@ -98,7 +101,42 @@ one, SysVision shows the number, the program that opened it and what it usually 
 - **This computer only** (green): only programs on this computer can use it. Safe.
 
 Some system programs hide their names unless SysVision runs with administrator
-rights; they show as *Unknown*. SysVision only looks: it never opens or closes a port.
+rights; they show as *Unknown*.
+
+**Block a port:** press **Block** next to a port that is open to the network and confirm.
+Other devices can then no longer connect to it. The program keeps running, this computer
+can still use it, and the block stays after a restart. Containers and virtual machines on
+this computer count as other devices.
+
+- Your system asks for the administrator password (Ubuntu) or shows the administrator
+  window (Windows). SysVision never sees the password. If your account is not an
+  administrator, ask your administrator to do it.
+- SysVision warns you first when the system may need the port, for example SSH or DNS.
+- To undo it, open the **Blocked** tab and press **Reopen**.
+- **Before you remove SysVision, reopen your blocked ports.** Blocks stay in the firewall.
+  To remove them by hand on Linux:
+  `sudo systemctl disable --now sysvision-ports && sudo rm -r /etc/sysvision /etc/systemd/system/sysvision-ports.service`.
+  On Windows, delete the rules named *SysVision: block …* in Windows Defender Firewall.
+
+### Disk health
+
+Under **Storage**, each disk says in plain words if it is healthy, starting to fail or
+failing. SysVision uses the disk's own checks (SMART). On Linux this needs no
+administrator rights when the UDisks2 service is there (standard on Ubuntu). If a disk's
+health cannot be read, as with most USB sticks, SysVision says so. A healthy disk can
+still fail without warning, so always keep a backup.
+
+### Programs using the internet
+
+Shows which programs are connected to the internet and, on Linux, how much each one
+downloads and uploads now. Many videos and calls use connections (UDP) that Linux does not
+count per program; their amount is shown as *Everything else*. On Windows, amounts per
+program need administrator rights, so the list only shows who is connected.
+
+### Your IP addresses
+
+Under **Network connections** you see the local address (on your own network) and the
+public address (what websites see).
 
 When a computer does not share a reading (for example temperatures on many
 Windows PCs), SysVision says so in plain words instead of showing errors.
@@ -263,11 +301,15 @@ dashboard. To turn the daily check off, set `"check": false` under `"updates"` i
 - SysVision runs **only on your own computer**. It listens on `127.0.0.1`, so other
   devices on your network cannot open it.
 - **Nothing is sent to the internet**, except Telegram alerts if you set them up
-  yourself, and a daily check on GitHub for a new version (you can turn it off).
+  yourself, a daily check on GitHub for a new version, and a question to a public service
+  (ipify.org, or icanhazip.com / checkip.amazonaws.com if it does not answer) for your
+  public IP address while the dashboard is open. To turn the last one off, set
+  `"public_ip": false` under `"network"` in `config.json`.
   No accounts, no tracking, no cloud.
-- It only **reads** information. It never changes settings, closes apps or ports,
-  or deletes anything. The only files it changes are its own (history, and its own
-  SysVision icon after an update).
+- It only **reads** information, with one exception: when you press **Block** or
+  **Reopen** on a port and give the administrator password, it changes its own firewall
+  rule for that port. It never touches other firewall rules, closes apps or deletes your
+  files. SysVision itself never runs with administrator rights.
 - The dashboard has no external web libraries and works fully offline.
 
 ---
@@ -319,6 +361,10 @@ sysvision/
   alerts.py        checks the limits and sends Telegram messages
   config.py        reads config.json and environment variables
   ports.py         finds open ports and the programs behind them (read-only)
+  firewall.py      blocks and reopens a port, with the administrator password
+  diskhealth.py    disk health in plain words
+  traffic.py       which programs are using the internet
+  netinfo.py       local and public IP address
   launcher.py      keeps the SysVision icon up to date after an update
   updater.py       checks GitHub for new versions and installs them on request
   server.py        small local web server, only on 127.0.0.1

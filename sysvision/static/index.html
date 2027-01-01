@@ -138,6 +138,8 @@
         <div class="card-head"><h3>Storage</h3></div>
         <p class="hint">Every drive and how much space is left.</p>
         <div id="disks"></div>
+        <h4 class="health-title">Disk health</h4>
+        <div id="disk-health"><div class="empty">Checking…</div></div>
       </div>
       <div class="card">
         <div class="card-head"><h3>Memory breakdown</h3></div>
@@ -161,6 +163,8 @@
       <div class="card">
         <div class="card-head"><h3>Network connections</h3></div>
         <p class="hint">How this computer connects to your network and the internet.</p>
+        <div class="kv" id="ips"></div>
+        <div class="note" id="ips-note" hidden></div>
         <div id="ifaces"></div>
       </div>
       <div class="card">
@@ -182,6 +186,15 @@
         <div class="card-head"><h3>Apps using the most memory</h3></div>
         <table class="table" id="top-mem"></table>
       </div>
+    </section>
+
+    <!-- Programs using the internet -->
+    <section class="card" id="traffic">
+      <div class="card-head"><h3>Using the internet right now</h3><span class="muted small" id="traffic-count"></span></div>
+      <p class="hint">Programs on this computer that are connected to the internet, the busiest first.</p>
+      <table class="table" id="traffic-table"></table>
+      <div class="empty" id="traffic-empty" hidden></div>
+      <div class="note" id="traffic-note"></div>
     </section>
 
     <!-- History -->
@@ -228,12 +241,15 @@
         <div class="tabs" role="tablist" id="ports-tabs">
           <button class="ptab tab active" data-scope="network">Open to the network</button>
           <button class="ptab tab" data-scope="local">This computer only</button>
+          <button class="ptab tab" data-scope="blocked">Blocked</button>
           <button class="ptab tab" data-scope="all">All</button>
         </div>
       </div>
       <p class="hint">A port is a door that a program keeps open so others can connect to it.
         <span class="pill bad">Open to the network</span> means other devices on your network can try to connect, so check that you know the program.
-        <span class="pill ok">This computer only</span> means only programs on this computer can use it, which is safe. SysVision only looks: it never opens or closes anything.</p>
+        <span class="pill ok">This computer only</span> means only programs on this computer can use it, which is safe.
+        <b>Block</b> keeps other devices out. The program keeps running and this computer can still use it. You need the administrator password, and you can reopen the port at any time.</p>
+      <div class="ports-msg" id="ports-msg" role="status" hidden></div>
       <div class="ports-facts" id="ports-facts"></div>
       <table class="table ports-table" id="ports-table"></table>
       <div class="empty" id="ports-empty" hidden></div>
@@ -267,7 +283,7 @@
   </main>
 
   <footer class="muted small">
-    Updates every second · Runs only on this computer, nothing is sent anywhere ·
+    Updates every second · Runs only on this computer, your readings stay here ·
     <span id="footer-ver"></span> · <span id="footer-upd"></span>
   </footer>
 

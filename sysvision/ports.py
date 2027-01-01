@@ -1,6 +1,6 @@
 """Open ports: which programs on this computer are waiting for connections.
 
-Read-only: SysVision only looks, it never opens or closes anything.
+Read-only: this file only looks. Blocking a port is in firewall.py.
 Each port is put in one of two groups:
   - "local": it only listens inside this computer (127.0.0.1 / ::1), nobody else can reach it;
   - "network": it listens on the network too (0.0.0.0, :: or a network address), so other

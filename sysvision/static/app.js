@@ -556,21 +556,88 @@
 
   // ---------- open ports ----------
   let portsData = null, portsScope = "network";
-  async function loadPorts() {
-    try { portsData = await (await fetch("/api/ports", { cache: "no-store" })).json(); } catch (e) { return; }
+  async function loadPorts(fresh) {
+    try { portsData = await (await fetch(`/api/ports${fresh ? "?fresh=1" : ""}`, { cache: "no-store" })).json(); } catch (e) { return; }
+    if (portsData.job && portsData.job.busy && !portJob) {
+      portMessage("Waiting for the administrator password. Look for the system window; it may be behind this one.");
+      followPortJob();
+    }
     renderPorts();
+  }
+  let portAsk = null;  // the row that is waiting for a yes, "TCP/8080"
+  let portJob = null;  // true while the password window is open
+  const portKey = (p) => `${p.protocol}/${p.port}`;
+  function portMessage(text, kind) {
+    $("ports-msg").hidden = !text;
+    $("ports-msg").className = `ports-msg ${kind || ""}`;
+    $("ports-msg").textContent = text || "";
+  }
+  function portAction(p, done) {
+    if (p.scope !== "network" || !portsData.can_block || done.has(portKey(p))) return "";
+    done.add(portKey(p));  // one button per port, even if several programs share it
+    const b = (act, text, cls) => `<button class="btn small-btn ${cls}" data-act="${act}" data-key="${portKey(p)}" ${portJob ? "disabled" : ""}>${text}</button>`;
+    if (p.blocked) return b("reopen", "Reopen", "ghost");
+    return b("ask", "Block", "ghost");
+  }
+  function portConfirm(p) {
+    const warn = p.warning ? `<b>Careful: the system may need this port.</b> ${esc(p.warning)}<br>` : "";
+    return `<tr class="ask"><td colspan="5">${warn}Block port ${p.port} (${p.protocol}) for all other devices? They will no longer reach ${p.program ? `<b>${esc(p.program)}</b>` : "this program"}. This computer can still use it.
+      <div class="ask-actions"><button class="btn small-btn danger" data-act="block" data-key="${portKey(p)}">${p.warning ? "Block it anyway" : "Yes, block it"}</button>
+      <button class="btn small-btn ghost" data-act="cancel">Cancel</button></div></td></tr>`;
+  }
+  async function changePort(action, key) {
+    const [protocol, port] = key.split("/");
+    portAsk = null; portJob = true;
+    portMessage("Waiting for the administrator password. Look for the system window; it may be behind this one.");
+    renderPorts();
+    try {
+      const r = await fetch(`/api/ports/${action}`, {
+        method: "POST", headers: { "X-SysVision-Token": info.token || "", "Content-Type": "application/json" },
+        body: JSON.stringify({ protocol, port: Number(port), confirmed: true }),
+      });
+      if (r.status === 202) { followPortJob(); return; }
+      const text = r.headers.get("Content-Type").includes("json") ? (await r.json()).error : "SysVision restarted. Reload this page and try again.";
+      portMessage(text, "bad");
+    } catch (e) { portMessage("SysVision did not answer. Try again.", "bad"); }
+    portJob = null;
+    renderPorts();
+  }
+  function followPortJob() {
+    portJob = true;
+    const wait = setInterval(async () => {
+      let job;
+      try { job = await (await fetch("/api/ports/job", { cache: "no-store" })).json(); } catch (e) { return; }
+      if (job.busy) return;
+      clearInterval(wait);
+      portJob = null;
+      // No message means SysVision restarted meanwhile: the list shows the real state.
+      portMessage(job.message, job.ok ? "ok" : "bad");
+      loadPorts(true);
+    }, 1000);
+  }
+  function setupPortButtons() {
+    $("ports-table").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-act]");
+      if (!b || portJob) return;
+      if (b.dataset.act === "ask") { portAsk = b.dataset.key; portMessage(""); renderPorts(); }
+      else if (b.dataset.act === "cancel") { portAsk = null; renderPorts(); }
+      else changePort(b.dataset.act, b.dataset.key);
+    });
   }
   function renderPorts() {
     const d = portsData;
     if (!d) return;
     const all = d.ports || [];
-    const unknownNet = all.filter((p) => p.scope === "network" && !p.known).length;
-    $("ports-summary").textContent = `${all.length} open`;
+    const unknownNet = all.filter((p) => p.scope === "network" && !p.known && !p.blocked).length;
+    $("ports-summary").textContent = `${d.network + d.local} open${d.blocked ? ` · ${d.blocked} blocked` : ""}`;
     $("ports-facts").innerHTML = `
       <div class="hf"><div class="v ${d.network ? "bad" : "ok"}">${d.network}</div><div class="l">open to the network</div></div>
       <div class="hf"><div class="v ok">${d.local}</div><div class="l">for this computer only (safe)</div></div>
       <div class="hf"><div class="v ${unknownNet ? "warn" : "ok"}">${unknownNet}</div><div class="l">open to the network by a program SysVision cannot name</div></div>`;
-    const list = all.filter((p) => portsScope === "all" || p.scope === portsScope);
+    const shut = (p) => p.blocked && d.blocks_active;
+    const list = all.filter((p) => portsScope === "all" || (portsScope === "blocked" ? p.blocked : p.scope === portsScope && !shut(p)));
+    const done = new Set();
+    let asked = false;
     const empty = $("ports-empty");
     if (d.error) {
       $("ports-table").innerHTML = "";
@@ -580,27 +647,37 @@
       empty.hidden = false;
       empty.textContent = portsScope === "network"
         ? "Good news: no program is waiting for connections from other devices."
-        : "Nothing to show here.";
+        : portsScope === "blocked" ? "You have not blocked any port." : "Nothing to show here.";
     } else {
       empty.hidden = true;
-      $("ports-table").innerHTML = "<tr><th>Port</th><th>Program</th><th>What it is</th><th class='hide-sm'>Who can connect</th></tr>" +
+      $("ports-table").innerHTML = "<tr><th>Port</th><th>Program</th><th>What it is</th><th class='hide-sm'>Who can connect</th><th></th></tr>" +
         list.map((p) => {
           const net = p.scope === "network";
-          const prog = p.program ? esc(p.program) : "<span class='muted'>Unknown</span>";
-          const sub = p.program
+          const prog = p.program ? esc(p.program) : p.idle ? "<span class='muted'>No program uses it now</span>" : "<span class='muted'>Unknown</span>";
+          const sub = p.idle ? "" : p.program
             ? (p.path ? `<div class="sub">${esc(p.path)}</div>` : "")
             : `<div class="sub">${d.platform === "windows" ? "A Windows system program (its name needs administrator rights)" : "A system program (its name needs administrator rights)"}</div>`;
-          const who = net
+          const who = p.blocked
+            ? (d.blocks_active ? `<span class="pill ok">Blocked</span><div class="sub">only this computer</div>`
+              : `<span class="pill warn">Block is not working</span>`)
+            : net
             ? `<span class="pill bad">Network</span><div class="sub">${esc(p.addresses.join(", "))}</div>`
             : `<span class="pill ok">This computer</span>`;
-          return `<tr class="${net ? "net" : "loc"}">
+          const act = portAction(p, done);
+          const ask = !asked && portAsk === portKey(p) && net && !p.blocked && !portJob;
+          if (ask) asked = true;
+          return `<tr class="${shut(p) ? "off" : net ? "net" : "loc"}">
             <td class="port">${p.port}<div class="sub">${p.protocol}</div></td>
             <td>${prog}${sub}</td>
             <td class="what">${esc(p.description || "–")}</td>
-            <td class="hide-sm">${who}</td></tr>`;
+            <td class="hide-sm">${who}</td>
+            <td class="act">${act}</td></tr>${ask ? portConfirm(p) : ""}`;
         }).join("");
     }
     const notes = [];
+    if (d.blocked && !d.blocks_active) notes.push(d.platform === "windows"
+      ? "Windows Firewall is turned off, so your blocks do nothing. Turn it on to use them again."
+      : "Your blocks are saved but not active now, probably because another firewall program removed them. Restart the computer to bring them back.");
     if (d.unknown_programs) notes.push("Some programs belong to the system, so their names stay hidden unless SysVision runs with administrator rights.");
     if (d.network) notes.push("Open to the network does not mean open to the whole internet: your router and firewall usually block that. If you do not know a program here, look it up or ask someone you trust before changing anything.");
     $("ports-note").textContent = notes.join(" ");
@@ -612,6 +689,50 @@
       portsScope = b.dataset.scope;
       renderPorts();
     }));
+  }
+
+  // ---------- addresses, disk health, programs on the internet ----------
+  async function getJson(url) { return (await fetch(url, { cache: "no-store" })).json(); }
+  async function loadIps() {
+    let d;
+    try { d = await getJson("/api/ip"); } catch (e) { return; }
+    const pub = !d.public_enabled ? "Turned off in config.json" : d.public || (d.local ? "Could not be checked now" : "Not connected");
+    $("ips").innerHTML = `<div class="k">Your address at home or work (local IP)</div><div class="v" id="ip-local">${esc(d.local || "Not connected")}</div>
+      <div class="k">Your address on the internet (public IP)</div><div class="v" id="ip-public">${esc(pub)}</div>`;
+    $("ips-note").hidden = !d.public;
+    $("ips-note").textContent = "Websites see the public address. Share it only with people you trust. All devices on the same internet connection usually have the same one.";
+  }
+  async function loadDiskHealth() {
+    let d;
+    try { d = await getJson("/api/disk-health"); } catch (e) { return; }
+    const cls = { ok: "ok", warn: "warn", bad: "bad", unknown: "off" };
+    $("disk-health").innerHTML = d.disks.map((x) => {
+      const more = [bytes(x.size), x.device, x.temp_c != null ? `${x.temp_c} °C` : "",
+        x.hours ? (x.hours >= 8760 ? `on for ${(x.hours / 8760).toFixed(1)} years in total` : `on for ${Math.max(1, Math.round(x.hours / 24))} days in total`) : ""].filter(Boolean);
+      return `<div class="health-row"><div class="top-line"><b>${esc(x.name)}</b><span class="pill ${cls[x.level]}">${esc(x.title)}</span></div>
+        <p>${esc(x.text)}</p><p class="muted small">${esc(more.join(" · "))}</p></div>`;
+    }).join("") + (d.disks.some((x) => x.level === "ok") ? '<div class="note">A disk can still fail without warning, so always keep a backup.</div>' : "")
+      || '<div class="empty">Disk health cannot be read on this computer without administrator rights.</div>';
+  }
+  async function loadTraffic() {
+    if (stopped || document.hidden) return;
+    let d;
+    try { d = await getJson("/api/traffic"); } catch (e) { return; }
+    const list = d.programs.slice(0, 10);
+    $("traffic-count").textContent = d.programs.length === 1 ? "1 program" : `${d.programs.length} programs`;
+    $("traffic-empty").hidden = list.length > 0;
+    $("traffic-empty").textContent = d.error || "No program is connected to the internet right now.";
+    const speed = (n) => (n >= 100 ? rate(n) : "–");
+    const row = (name, sub, down, up, count) => `<tr><td>${name}${sub ? `<div class="muted small">${sub}</div>` : ""}</td>
+      ${d.amounts ? `<td class="num">${speed(down)}</td><td class="num">${speed(up)}</td>` : ""}<td class="num">${count}</td></tr>`;
+    const rest = d.rest && d.rest.down_bps + d.rest.up_bps > 2048 ? d.rest : null;
+    $("traffic-table").innerHTML = !list.length && !rest ? "" :
+      `<tr><th>Program</th>${d.amounts ? "<th class='num'>Download</th><th class='num'>Upload</th>" : ""}<th class="num">Connections</th></tr>` +
+      list.map((p) => row(esc(p.program), p.udp && d.amounts ? "Also uses a connection whose amount cannot be measured" : "", p.down_bps, p.up_bps, p.connections)).join("") +
+      (rest ? row("<span class='muted'>Everything else</span>", "Many videos and calls, containers, your local network", rest.down_bps, rest.up_bps, "") : "");
+    $("traffic-note").textContent = d.amounts
+      ? "Many videos and calls use connections that the system does not count per program. Their amount is in Everything else."
+      : "How much each program downloads cannot be read without administrator rights, so this list only shows who is connected.";
   }
 
   // ---------- alerts ----------
@@ -641,12 +762,13 @@
   }
 
   // ---------- updates ----------
-  let updConfirm = false;
+  let updBusy = false;
   function showUpdate(u) {
     const box = $("update");
     const footer = $("footer-upd");
     if (!u.enabled) { footer.textContent = "Update check off"; box.hidden = true; return; }
-    if (u.updating) return;
+    if (u.updating) { followUpdate(); return; }
+    if (updBusy) return;
     if (u.available) {
       box.hidden = false;
       $("upd-title").textContent = `A new version of SysVision is ready: ${u.latest}`;
@@ -669,31 +791,52 @@
   async function loadUpdate() {
     try { showUpdate(await (await fetch("/api/update", { cache: "no-store" })).json()); } catch (e) { /* offline */ }
   }
+  function updateFailed(text) {
+    updBusy = false;
+    $("upd-btn").disabled = false; $("upd-btn").textContent = "Try again";
+    $("upd-detail").textContent = text;
+  }
+  // Follow a running update until the new version answers, then reload the page.
+  function followUpdate() {
+    if (updBusy) return;
+    updBusy = true;
+    const oldVersion = info.version;
+    const started = Date.now();
+    $("update").hidden = false;
+    $("upd-btn").disabled = true; $("upd-btn").textContent = "Updating…";
+    $("upd-detail").textContent = "Downloading the new version. This page reloads by itself when it is ready.";
+    const wait = setInterval(async () => {
+      try {
+        const now = await (await fetch("/api/info", { cache: "no-store" })).json();
+        if (now.version && now.version !== oldVersion) { clearInterval(wait); location.reload(); return; }
+        const u = await (await fetch("/api/update", { cache: "no-store" })).json();
+        if (!u.updating && u.error) { clearInterval(wait); updateFailed(u.error); return; }
+      } catch (e) { /* restarting */ }
+      if (Date.now() - started > 900000) {
+        clearInterval(wait);
+        updateFailed("The update did not finish. Press Try again.");
+      }
+    }, 2000);
+  }
   function setupUpdateButton() {
-    const btn = $("upd-btn");
-    btn.onclick = async () => {
-      if (!updConfirm) { updConfirm = true; btn.textContent = "Yes, update and restart"; return; }
-      btn.disabled = true; btn.textContent = "Updating…";
-      $("upd-detail").textContent = "Downloading the new version. This page reloads by itself when it is ready.";
-      const oldVersion = info.version;
-      try { await postUpdate("/api/update/apply"); } catch (e) { /* server is restarting */ }
-      const started = Date.now();
-      const wait = setInterval(async () => {
-        try {
-          const now = await (await fetch("/api/info", { cache: "no-store" })).json();
-          if (now.version && now.version !== oldVersion) { clearInterval(wait); location.reload(); return; }
+    $("upd-btn").onclick = async () => {
+      if (updBusy) return;
+      $("upd-btn").disabled = true;
+      try {
+        // SysVision may have restarted since this page opened: get its current key and version.
+        const now = await (await fetch("/api/info", { cache: "no-store" })).json();
+        if (now.version !== info.version) { location.reload(); return; }
+        info.token = now.token;
+        const r = await postUpdate("/api/update/apply");
+        if (r.status === 409) {
           const u = await (await fetch("/api/update", { cache: "no-store" })).json();
-          if (!u.updating && u.error) {
-            clearInterval(wait);
-            btn.disabled = false; updConfirm = false; btn.textContent = "Try again";
-            $("upd-detail").textContent = u.error;
-          }
-        } catch (e) { /* restarting */ }
-        if (Date.now() - started > 180000) {
-          clearInterval(wait);
-          $("upd-detail").textContent = "This is taking longer than expected. Close SysVision and start it again.";
+          $("upd-btn").disabled = false;
+          if (u.error) updateFailed(u.error); else showUpdate(u);
+          return;
         }
-      }, 2000);
+        if (!r.ok) { updateFailed(`SysVision could not start the update (${r.status}).`); return; }
+      } catch (e) { updateFailed("SysVision did not answer. Press Try again."); return; }
+      followUpdate();
     };
   }
 
@@ -755,12 +898,16 @@
     setInterval(tick, 1000);
     setupHistoryTabs();
     setupPortTabs();
+    setupPortButtons();
     setupUpdateButton();
     setupQuit();
     loadUpdate(); setInterval(loadUpdate, 30 * 60000);
     loadHistory(); setInterval(loadHistory, 60000);
     loadAlerts(); setInterval(loadAlerts, 15000);
-    loadPorts(); setInterval(loadPorts, 30000);
+    loadPorts(); setInterval(() => loadPorts(), 30000);
+    loadIps(); setInterval(loadIps, 5 * 60000);
+    loadDiskHealth(); setInterval(loadDiskHealth, 10 * 60000);
+    loadTraffic(); setInterval(loadTraffic, 3000);
     window.addEventListener("resize", () => { if (last) { renderGauges(last); renderCharts(last); } renderHistory(); });
   }
   start();

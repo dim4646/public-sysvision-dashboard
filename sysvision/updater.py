@@ -121,7 +121,8 @@ class Updater:
 
     def _git_pull(self) -> None:
         out = subprocess.run(["git", "-C", PROJECT_DIR, "pull", "--ff-only"],
-                             capture_output=True, text=True, timeout=180, creationflags=_NO_WINDOW)
+                             capture_output=True, text=True, timeout=180, creationflags=_NO_WINDOW,
+                             stdin=subprocess.DEVNULL, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
         if out.returncode != 0:
             raise RuntimeError((out.stderr or out.stdout).strip() or "git pull failed")
 
@@ -173,18 +174,26 @@ class Updater:
             if self.state["updating"]:
                 return
             self.state["updating"] = True
+            self.state["error"] = None
         try:
             if install_method() == "installer":
                 self._run_installer()
                 return
             if install_method() == "git":
-                self._git_pull()
+                try:
+                    self._git_pull()
+                except Exception as exc:  # noqa: BLE001
+                    # Edited files, another branch or no git access: use the release ZIP.
+                    print(f"git pull failed, downloading the release instead: {exc}")
+                    self._download()
             else:
                 self._download()
             req = os.path.join(PROJECT_DIR, "requirements.txt")
             if os.path.isfile(req):
-                subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "-r", req],
-                               capture_output=True, timeout=600, creationflags=_NO_WINDOW)
+                out = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "-r", req],
+                                     capture_output=True, text=True, timeout=600, creationflags=_NO_WINDOW)
+                if out.returncode != 0:
+                    raise RuntimeError((out.stderr or out.stdout).strip()[-300:] or "pip failed")
         except Exception as exc:  # noqa: BLE001
             self.state["error"] = f"Update failed: {exc}"
             self.state["updating"] = False

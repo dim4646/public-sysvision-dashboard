@@ -22,5 +22,8 @@
   },
   "updates": {
     "check": true
+  },
+  "network": {
+    "public_ip": true
   }
 }

@@ -50,6 +50,9 @@ DEFAULTS: dict = {
     "updates": {
         "check": True,             # look for a new version on GitHub once a day
     },
+    "network": {
+        "public_ip": True,         # ask a public service for this computer's internet address
+    },
 }
 
 

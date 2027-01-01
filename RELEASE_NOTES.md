@@ -7,29 +7,29 @@ red) tell you at a glance if everything is fine. It runs only on your own comput
 
 ## What's new
 
-- **New: Open ports.** See which programs keep a door (port) open on your computer,
-  in plain words. Red means other devices on your network can try to connect, green
-  means only this computer can. SysVision only looks, it never changes anything.
-- **The SysVision icon now always opens the dashboard.** On Ubuntu / Linux, one click
-  on the SysVision icon in the applications menu opens the dashboard in your browser.
-  If SysVision is not running (for example after **Quit**), the icon starts it first.
-  If nothing opens, the reason is written to `~/.local/state/sysvision/open.log`.
-- **Windows (from the code):** the desktop shortcut made by `install-autostart-windows.bat`
-  now starts SysVision too if it is not running, then opens the dashboard.
-- Automatic start at login is unchanged: SysVision runs in the background and does not
-  open a window unless you chose `--open-browser`.
+- **Update now works with one click.** The update banner only appears when there really is
+  a new version, the page follows the update and reloads by itself, and if something goes
+  wrong it says what and lets you try again.
+- **Block a port.** Press **Block** next to a port that is open to the network, and
+  **Reopen** to undo it. It asks for the administrator password and warns you before
+  blocking a port the system may need.
+- **Disk health.** Says in plain words if a disk is healthy, starting to fail or failing.
+- **Programs using the internet.** See who is connected now, and on Linux how much each
+  program downloads and uploads.
+- **Your IP addresses.** The local one and the public one. For the public one SysVision
+  asks a small public service; you can turn this off in `config.json`.
 
 ### Already using SysVision?
 
-Click **Update now** in the dashboard (or **Check for updates** at the bottom). The
-update also fixes the SysVision icon on Ubuntu. If you update with `git pull` instead,
-run `./scripts/install-autostart.sh` again afterwards.
+Click **Update now** in the dashboard (or **Check for updates** at the bottom). If it
+stays on "Updating", reload the page, press **Check for updates** at the bottom, then
+**Update now** again. From 1.4.1 on this is no longer needed.
 
 ## How to install
 
 ### Windows 10 / 11
 
-1. Under **Assets** below, download **SysVision-Setup-1.4.0.exe**.
+1. Under **Assets** below, download **SysVision-Setup-1.4.1.exe**.
 2. Double-click it and press **Next** a few times.
 3. SysVision opens in your browser. Later, open it from the **Start menu**.
 
