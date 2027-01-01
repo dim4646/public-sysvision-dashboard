@@ -30,11 +30,43 @@ jobs:
         run: echo "version=$(python -c 'import sysvision; print(sysvision.__version__)')" >> "$GITHUB_OUTPUT"
 
       - name: Build SysVision.exe
+        # PyInstaller only looks next to installer/sysvision_app.py by default. Point it at
+        # the repository root, or the sysvision package is left out and the app cannot start.
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: >
-          pyinstaller --noconfirm --clean --windowed --name SysVision
+          pyinstaller --noconfirm --clean --windowed --name SysVision --paths .
           --add-data "sysvision/static;sysvision/static"
           --collect-submodules sysvision
           installer/sysvision_app.py
+
+      - name: Check that SysVision.exe starts and shows the dashboard
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $version = "${{ steps.ver.outputs.version }}"
+          $app = Start-Process dist\SysVision\SysVision.exe -ArgumentList "--no-browser" -PassThru
+          $problem = "no answer on http://127.0.0.1:8765"
+          try {
+            $deadline = (Get-Date).AddSeconds(60)
+            while ($problem -and (Get-Date) -lt $deadline -and -not $app.HasExited) {
+              Start-Sleep -Seconds 2
+              try {
+                $info = Invoke-RestMethod http://127.0.0.1:8765/api/info -TimeoutSec 5
+                if ($info.version -ne $version) { throw "wrong version: $($info.version)" }
+                foreach ($page in "", "app.js", "style.css", "api/live", "api/history?hours=1", "api/ports", "api/alerts") {
+                  $r = Invoke-WebRequest "http://127.0.0.1:8765/$page" -TimeoutSec 20
+                  if ($r.StatusCode -ne 200 -or -not $r.Content) { throw "bad answer from /$page" }
+                }
+                $problem = $null
+              } catch { $problem = "$_" }
+            }
+            if ($app.HasExited) { $problem = "SysVision.exe stopped with code $($app.ExitCode)" }
+          } finally {
+            if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force }
+          }
+          if ($problem) { Write-Host "::error::SysVision.exe does not work: $problem"; exit 1 }
+          Write-Host "SysVision $version starts and the dashboard answers."
 
       - name: Build the installer
         shell: pwsh
