@@ -360,6 +360,23 @@ def _top_processes(limit: int = 8) -> dict[str, Any]:
     return {"by_cpu": by_cpu, "by_memory": by_mem, "total": len(procs)}
 
 
+def _busy_percent(before: list, after: list) -> list[float]:
+    """How busy each core was between two psutil.cpu_times(percpu=True) readings.
+
+    psutil.cpu_percent() remembers its last reading per thread. Every web request runs in
+    a new thread, so on Windows it kept starting over and always said 0%.
+    """
+    result = []
+    for old, new in zip(before, after):
+        # Each counter may only grow; small steps back (seen on some systems) count as 0.
+        spent = {f: max(0.0, getattr(new, f) - getattr(old, f)) for f in new._fields}
+        # Linux already counts guest time inside user and nice.
+        total = sum(v for f, v in spent.items() if f not in ("guest", "guest_nice"))
+        idle = spent["idle"] + spent.get("iowait", 0.0)
+        result.append(round(100 * (total - idle) / total, 1) if total > 0 else 0.0)
+    return result
+
+
 class Collector:
     """Keeps the previous counters so it can report speeds (per second)."""
 
@@ -368,7 +385,7 @@ class Collector:
         self._last_net = psutil.net_io_counters()
         self._last_disk = _safe(psutil.disk_io_counters)
         self._last_time = time.time()
-        psutil.cpu_percent(percpu=True)
+        self._last_cpu = psutil.cpu_times(percpu=True)
         for p in psutil.process_iter():
             _safe(lambda: p.cpu_percent(None))
         self._slow_cache: dict[str, Any] = {}
@@ -393,7 +410,9 @@ class Collector:
         now = time.time()
         dt = max(now - self._last_time, 0.001)
 
-        per_core = psutil.cpu_percent(percpu=True)
+        cpu_times = psutil.cpu_times(percpu=True)
+        per_core = _busy_percent(self._last_cpu, cpu_times)
+        self._last_cpu = cpu_times
         cpu_total = round(sum(per_core) / len(per_core), 1) if per_core else 0.0
         freq = _safe(psutil.cpu_freq)
         load = _safe(psutil.getloadavg) if hasattr(psutil, "getloadavg") else None

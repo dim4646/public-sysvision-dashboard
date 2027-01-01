@@ -58,6 +58,17 @@ jobs:
                   $r = Invoke-WebRequest "http://127.0.0.1:8765/$page" -TimeoutSec 20
                   if ($r.StatusCode -ne 200 -or -not $r.Content) { throw "bad answer from /$page" }
                 }
+                # Keep the processor busy for a moment: the dashboard must not say 0%.
+                $work = Start-Process pwsh -ArgumentList "-NoProfile", "-Command", "while (1) {}" -PassThru
+                try {
+                  Start-Sleep -Seconds 3
+                  $cpu = foreach ($i in 1..5) {
+                    Start-Sleep -Milliseconds 1500
+                    (Invoke-RestMethod http://127.0.0.1:8765/api/live -TimeoutSec 20).cpu.total
+                  }
+                } finally { Stop-Process -Id $work.Id -Force -ErrorAction SilentlyContinue }
+                Write-Host "Processor use while busy: $($cpu -join '%, ')%"
+                if (@($cpu | Where-Object { $_ -gt 1 }).Count -lt 5) { throw "processor use stays at 0%: $($cpu -join ', ')" }
                 $problem = $null
               } catch { $problem = "$_" }
             }
