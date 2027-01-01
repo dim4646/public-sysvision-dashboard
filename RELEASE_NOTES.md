@@ -5,6 +5,10 @@ easy screen: processor, memory, drives, graphics card, temperatures, internet, b
 and the apps that use the most power. Plain words and simple colours (green, amber,
 red) tell you at a glance if everything is fine. It runs only on your own computer.
 
+> **Windows users with version 1.4.0:** 1.4.0 does not open on Windows, so it cannot
+> update itself. Please download **SysVision-Setup-1.4.1.exe** by hand from **Assets**
+> below and run it. It installs over the old version; you do not need to uninstall first.
+
 ## What's new
 
 - **Update now works with one click.** The update banner only appears when there really is
@@ -18,10 +22,16 @@ red) tell you at a glance if everything is fine. It runs only on your own comput
   program downloads and uploads.
 - **Your IP addresses.** The local one and the public one. For the public one SysVision
   asks a small public service; you can turn this off in `config.json`.
+- **Fixed on Windows:** SysVision opens again, and processor use shows the real number
+  instead of always 0%.
+- **Fixed in the charts:** long numbers are no longer cut off.
 
 ### Already using SysVision?
 
-Click **Update now** in the dashboard (or **Check for updates** at the bottom). If it
+**On Windows with 1.4.0:** download and run **SysVision-Setup-1.4.1.exe** by hand, as
+explained at the top.
+
+**Everyone else:** click **Update now** in the dashboard (or **Check for updates** at the bottom). If it
 stays on "Updating", reload the page, press **Check for updates** at the bottom, then
 **Update now** again. From 1.4.1 on this is no longer needed.
 
