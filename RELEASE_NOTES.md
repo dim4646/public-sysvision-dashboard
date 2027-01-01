@@ -7,6 +7,9 @@ red) tell you at a glance if everything is fine. It runs only on your own comput
 
 ## What's new
 
+- **New: Open ports.** See which programs keep a door (port) open on your computer,
+  in plain words. Red means other devices on your network can try to connect, green
+  means only this computer can. SysVision only looks, it never changes anything.
 - **The SysVision icon now always opens the dashboard.** On Ubuntu / Linux, one click
   on the SysVision icon in the applications menu opens the dashboard in your browser.
   If SysVision is not running (for example after **Quit**), the icon starts it first.
@@ -16,20 +19,17 @@ red) tell you at a glance if everything is fine. It runs only on your own comput
 - Automatic start at login is unchanged: SysVision runs in the background and does not
   open a window unless you chose `--open-browser`.
 
-### Already using SysVision on Ubuntu?
+### Already using SysVision?
 
-Open a terminal in the SysVision folder and run:
-
-```bash
-git pull
-./scripts/install-autostart.sh
-```
+Click **Update now** in the dashboard (or **Check for updates** at the bottom). The
+update also fixes the SysVision icon on Ubuntu. If you update with `git pull` instead,
+run `./scripts/install-autostart.sh` again afterwards.
 
 ## How to install
 
 ### Windows 10 / 11
 
-1. Under **Assets** below, download **SysVision-Setup-1.3.1.exe**.
+1. Under **Assets** below, download **SysVision-Setup-1.4.0.exe**.
 2. Double-click it and press **Next** a few times.
 3. SysVision opens in your browser. Later, open it from the **Start menu**.
 

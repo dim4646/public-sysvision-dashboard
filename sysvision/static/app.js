@@ -546,10 +546,71 @@
   }
 
   function setupHistoryTabs() {
-    document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => {
-      document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === b));
+    const htabs = document.querySelectorAll("#history .tab");
+    htabs.forEach((b) => b.addEventListener("click", () => {
+      htabs.forEach((x) => x.classList.toggle("active", x === b));
       histHours = Number(b.dataset.hours);
       loadHistory();
+    }));
+  }
+
+  // ---------- open ports ----------
+  let portsData = null, portsScope = "network";
+  async function loadPorts() {
+    try { portsData = await (await fetch("/api/ports", { cache: "no-store" })).json(); } catch (e) { return; }
+    renderPorts();
+  }
+  function renderPorts() {
+    const d = portsData;
+    if (!d) return;
+    const all = d.ports || [];
+    const unknownNet = all.filter((p) => p.scope === "network" && !p.known).length;
+    $("ports-summary").textContent = `${all.length} open`;
+    $("ports-facts").innerHTML = `
+      <div class="hf"><div class="v ${d.network ? "bad" : "ok"}">${d.network}</div><div class="l">open to the network</div></div>
+      <div class="hf"><div class="v ok">${d.local}</div><div class="l">for this computer only (safe)</div></div>
+      <div class="hf"><div class="v ${unknownNet ? "warn" : "ok"}">${unknownNet}</div><div class="l">open to the network by a program SysVision cannot name</div></div>`;
+    const list = all.filter((p) => portsScope === "all" || p.scope === portsScope);
+    const empty = $("ports-empty");
+    if (d.error) {
+      $("ports-table").innerHTML = "";
+      empty.hidden = false; empty.textContent = d.error;
+    } else if (!list.length) {
+      $("ports-table").innerHTML = "";
+      empty.hidden = false;
+      empty.textContent = portsScope === "network"
+        ? "Good news: no program is waiting for connections from other devices."
+        : "Nothing to show here.";
+    } else {
+      empty.hidden = true;
+      $("ports-table").innerHTML = "<tr><th>Port</th><th>Program</th><th>What it is</th><th class='hide-sm'>Who can connect</th></tr>" +
+        list.map((p) => {
+          const net = p.scope === "network";
+          const prog = p.program ? esc(p.program) : "<span class='muted'>Unknown</span>";
+          const sub = p.program
+            ? (p.path ? `<div class="sub">${esc(p.path)}</div>` : "")
+            : `<div class="sub">${d.platform === "windows" ? "A Windows system program (its name needs administrator rights)" : "A system program (its name needs administrator rights)"}</div>`;
+          const who = net
+            ? `<span class="pill bad">Network</span><div class="sub">${esc(p.addresses.join(", "))}</div>`
+            : `<span class="pill ok">This computer</span>`;
+          return `<tr class="${net ? "net" : "loc"}">
+            <td class="port">${p.port}<div class="sub">${p.protocol}</div></td>
+            <td>${prog}${sub}</td>
+            <td class="what">${esc(p.description || "–")}</td>
+            <td class="hide-sm">${who}</td></tr>`;
+        }).join("");
+    }
+    const notes = [];
+    if (d.unknown_programs) notes.push("Some programs belong to the system, so their names stay hidden unless SysVision runs with administrator rights.");
+    if (d.network) notes.push("Open to the network does not mean open to the whole internet: your router and firewall usually block that. If you do not know a program here, look it up or ask someone you trust before changing anything.");
+    $("ports-note").textContent = notes.join(" ");
+  }
+  function setupPortTabs() {
+    const ptabs = document.querySelectorAll("#ports .tab");
+    ptabs.forEach((b) => b.addEventListener("click", () => {
+      ptabs.forEach((x) => x.classList.toggle("active", x === b));
+      portsScope = b.dataset.scope;
+      renderPorts();
     }));
   }
 
@@ -693,11 +754,13 @@
     await tick();
     setInterval(tick, 1000);
     setupHistoryTabs();
+    setupPortTabs();
     setupUpdateButton();
     setupQuit();
     loadUpdate(); setInterval(loadUpdate, 30 * 60000);
     loadHistory(); setInterval(loadHistory, 60000);
     loadAlerts(); setInterval(loadAlerts, 15000);
+    loadPorts(); setInterval(loadPorts, 30000);
     window.addEventListener("resize", () => { if (last) { renderGauges(last); renderCharts(last); } renderHistory(); });
   }
   start();

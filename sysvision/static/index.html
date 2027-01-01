@@ -221,6 +221,25 @@
       <div class="empty" id="hist-empty" hidden>History starts now. Leave SysVision running and this page fills up, one point every minute.</div>
     </section>
 
+    <!-- Open ports -->
+    <section class="card ports" id="ports">
+      <div class="card-head">
+        <h3>Open ports <span class="muted small" id="ports-summary"></span></h3>
+        <div class="tabs" role="tablist" id="ports-tabs">
+          <button class="ptab tab active" data-scope="network">Open to the network</button>
+          <button class="ptab tab" data-scope="local">This computer only</button>
+          <button class="ptab tab" data-scope="all">All</button>
+        </div>
+      </div>
+      <p class="hint">A port is a door that a program keeps open so others can connect to it.
+        <span class="pill bad">Open to the network</span> means other devices on your network can try to connect, so check that you know the program.
+        <span class="pill ok">This computer only</span> means only programs on this computer can use it, which is safe. SysVision only looks: it never opens or closes anything.</p>
+      <div class="ports-facts" id="ports-facts"></div>
+      <table class="table ports-table" id="ports-table"></table>
+      <div class="empty" id="ports-empty" hidden></div>
+      <div class="note" id="ports-note"></div>
+    </section>
+
     <!-- Alerts -->
     <section class="card" id="alerts">
       <div class="card-head">

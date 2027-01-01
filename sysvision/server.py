@@ -20,6 +20,8 @@ from .alerts import AlertWatcher
 from . import __version__
 from .collector import Collector
 from .history import History
+from .ports import PortWatcher
+from . import launcher
 from .updater import Updater
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -33,6 +35,7 @@ class _State:
     history: History | None = None
     watcher: AlertWatcher | None = None
     updater: Updater | None = None
+    ports = PortWatcher()
     # Secret for actions that change things (the Update button). Only pages served by
     # SysVision itself can read it, so other websites cannot press the button for you.
     token = secrets.token_urlsafe(24)
@@ -102,6 +105,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/alerts":
             body = json.dumps(_State.watcher.status(), default=str).encode()
             return self._send(200, body, "application/json")
+        if path == "/api/ports":
+            fresh = parse_qs(parsed.query).get("fresh", ["0"])[0] == "1"
+            body = json.dumps(_State.ports.get(fresh=fresh), default=str).encode()
+            return self._send(200, body, "application/json")
         if path == "/api/update":
             body = json.dumps(_State.updater.state, default=str).encode()
             return self._send(200, body, "application/json")
@@ -156,6 +163,8 @@ def make_server(host: str = "127.0.0.1", port: int = 8765, history: bool = True)
     _State.watcher = AlertWatcher(cfg, _State.history)
     interval = max(10, int(cfg["history"].get("interval_seconds", 60)))
     threading.Thread(target=_monitor_loop, args=(interval,), daemon=True).start()
+    # After an update, swap an old SysVision icon for the new one (only if it exists).
+    threading.Thread(target=launcher.refresh, daemon=True).start()
     _State.updater = Updater(enabled=bool(cfg["updates"].get("check", True)))
     if _State.updater.enabled:
         threading.Thread(target=_State.updater.loop, daemon=True).start()

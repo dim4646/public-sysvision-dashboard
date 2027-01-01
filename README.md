@@ -81,9 +81,24 @@ starts in seconds.
 | **Power & battery** | Battery level, charging, time left |
 | **Top apps** | Apps using the most processor and the most memory |
 | **History** | The last hour, 24 hours or 7 days: average and busiest moment, hottest temperature, internet used, with charts |
+| **Open ports** | Which programs keep a door (port) open, in plain words, and whether other devices on your network can reach it (red) or only this computer (green) |
 | **Alerts** | Your alert limits and the latest alerts |
 | **Updates** | A banner with an Update button when a new version is out |
 | **About this computer** | Model, processor, cores, memory, operating system, graphics |
+
+### Open ports
+
+A port is a door that a program keeps open so others can connect to it. For each
+one, SysVision shows the number, the program that opened it and what it usually is
+(for example *Remote login (SSH)* or *Printing*).
+
+- **Open to the network** (red): other devices on your network can try to connect.
+  Check that you know the program. This is usually not the whole internet: your
+  router and firewall normally block that.
+- **This computer only** (green): only programs on this computer can use it. Safe.
+
+Some system programs hide their names unless SysVision runs with administrator
+rights; they show as *Unknown*. SysVision only looks: it never opens or closes a port.
 
 When a computer does not share a reading (for example temperatures on many
 Windows PCs), SysVision says so in plain words instead of showing errors.
@@ -117,8 +132,9 @@ is not running (for example after **Quit**), the icon starts it first and then o
 the dashboard. If nothing opens, the reason is written to
 `~/.local/state/sysvision/open.log`.
 
-Already installed an older version? Run `./scripts/install-autostart.sh` again after
-updating, to get the new icon.
+Updating with the **Update now** button also updates the icon. If you update with
+`git pull` yourself, restart SysVision (`systemctl --user restart sysvision`) or run
+`./scripts/install-autostart.sh` again.
 
 - Also open the dashboard window at every login: `./scripts/install-autostart.sh --open-browser`
 - Check that it is running: `systemctl --user status sysvision`
@@ -231,7 +247,8 @@ One click downloads the new version, keeps your `config.json` and your history,
 and restarts SysVision. The page reloads by itself after about a minute.
 
 - If you used the Windows installer, it downloads the new installer and runs it.
-- If you installed with `git clone`, the update runs `git pull`.
+- If you installed with `git clone`, the update runs `git pull`. If you made the
+  SysVision icon with `install-autostart.sh`, the new version also updates the icon.
 - If you downloaded the ZIP, it downloads the new release from GitHub and replaces
   the program files.
 
@@ -248,8 +265,9 @@ dashboard. To turn the daily check off, set `"check": false` under `"updates"` i
 - **Nothing is sent to the internet**, except Telegram alerts if you set them up
   yourself, and a daily check on GitHub for a new version (you can turn it off).
   No accounts, no tracking, no cloud.
-- It only **reads** information. It never changes settings, closes apps or
-  deletes anything.
+- It only **reads** information. It never changes settings, closes apps or ports,
+  or deletes anything. The only files it changes are its own (history, and its own
+  SysVision icon after an update).
 - The dashboard has no external web libraries and works fully offline.
 
 ---
@@ -300,11 +318,14 @@ sysvision/
   history.py       saves readings to a local SQLite file
   alerts.py        checks the limits and sends Telegram messages
   config.py        reads config.json and environment variables
+  ports.py         finds open ports and the programs behind them (read-only)
+  launcher.py      keeps the SysVision icon up to date after an update
   updater.py       checks GitHub for new versions and installs them on request
   server.py        small local web server, only on 127.0.0.1
   __main__.py      start-up: python -m sysvision
   static/          the dashboard page (HTML, CSS, JavaScript, no libraries)
-scripts/           start SysVision automatically (Linux and Windows)
+scripts/           start SysVision automatically (Linux and Windows);
+                   open-sysvision.sh is what the Linux icon runs
 installer/         Windows installer (PyInstaller + Inno Setup), built by GitHub Actions
 tests/             checks (pytest)
 config.example.json  copy to config.json for alerts and history settings
