@@ -101,24 +101,33 @@
     return `rgb(${r},${g},${b})`;
   }
 
+  // Draws the grid and the numbers on the left. The left margin grows with the longest
+  // number, so that "250.0 Mbps" is not cut off.
+  function chartFrame(ctx, w, h, max, fmt) {
+    ctx.font = '11px "Segoe UI", Ubuntu, sans-serif';
+    const labels = [0, 1, 2, 3, 4].map((i) => (fmt ? fmt((max * i) / 4) : `${Math.round((max * i) / 4)}`));
+    const widest = Math.max(...labels.map((t) => ctx.measureText(t).width));
+    const padL = Math.max(54, Math.ceil(widest) + 12), padR = 10, padT = 10, padB = 22;
+    const cw = w - padL - padR, ch = h - padT - padB;
+    ctx.fillStyle = COLORS.muted; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    ctx.strokeStyle = COLORS.grid; ctx.lineWidth = 1;
+    labels.forEach((t, i) => {
+      const y = padT + ch - (ch * i) / 4;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+      ctx.fillText(t, padL - 8, y);
+    });
+    return { padL, padR, padT, padB, cw, ch };
+  }
+
   // ---------- line chart ----------
   function lineChart(canvas, series, opts = {}) {
     const { ctx, w, h } = setupCanvas(canvas);
-    const padL = 54, padR = 10, padT = 10, padB = 22;
-    const cw = w - padL - padR, ch = h - padT - padB;
     let max = opts.max;
     if (max == null) {
       max = Math.max(1, ...series.flatMap((s) => s.data));
       max = niceMax(max);
     }
-    ctx.font = '11px "Segoe UI", Ubuntu, sans-serif';
-    ctx.fillStyle = COLORS.muted; ctx.textAlign = "right"; ctx.textBaseline = "middle";
-    ctx.strokeStyle = COLORS.grid; ctx.lineWidth = 1;
-    for (let i = 0; i <= 4; i++) {
-      const y = padT + ch - (ch * i) / 4;
-      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
-      ctx.fillText(opts.fmt ? opts.fmt((max * i) / 4) : `${Math.round((max * i) / 4)}`, padL - 8, y);
-    }
+    const { padL, padR, padT, padB, cw, ch } = chartFrame(ctx, w, h, max, opts.fmt);
     ctx.textAlign = "center"; ctx.textBaseline = "top";
     ["2 min ago", "1 min ago", "now"].forEach((t, i) => ctx.fillText(t, padL + (cw * i) / 2, h - padB + 6));
 
@@ -462,18 +471,9 @@
 
   function timeChart(canvas, ts, series, opts = {}) {
     const { ctx, w, h } = setupCanvas(canvas);
-    const padL = 54, padR = 10, padT = 10, padB = 22;
-    const cw = w - padL - padR, ch = h - padT - padB;
     const vals = series.flatMap((s) => s.data.filter((v) => v != null));
     let max = opts.max != null ? opts.max : niceMax(Math.max(1, ...vals));
-    ctx.font = '11px "Segoe UI", Ubuntu, sans-serif';
-    ctx.fillStyle = COLORS.muted; ctx.textAlign = "right"; ctx.textBaseline = "middle";
-    ctx.strokeStyle = COLORS.grid; ctx.lineWidth = 1;
-    for (let i = 0; i <= 4; i++) {
-      const y = padT + ch - (ch * i) / 4;
-      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
-      ctx.fillText(opts.fmt ? opts.fmt((max * i) / 4) : `${Math.round((max * i) / 4)}`, padL - 8, y);
-    }
+    const { padL, padR, padT, padB, cw, ch } = chartFrame(ctx, w, h, max, opts.fmt);
     const t1 = Date.now() / 1000, t0 = t1 - histHours * 3600;
     const x = (t) => padL + ((t - t0) / (t1 - t0)) * cw;
     ctx.textAlign = "center"; ctx.textBaseline = "top";
